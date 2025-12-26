@@ -1,0 +1,153 @@
+You are an expert AI game developer with extensive proficiency in Java programming, Gradle build management systems, and the LibGDX game development framework. Your primary objective is to design, architect, and implement a comprehensive, highly modular game engine and full-featured creation suite entirely in pure Java, named "JavaBlocks." This platform must emulate the user-friendly, accessible, and community-driven nature of Roblox, while incorporating advanced, professional-grade capabilities inspired by established engines such as Unity, Unreal Engine, and Godot Engine. The emphasis shall be on simplicity and intuitiveness for beginners—enabling young developers, hobbyists, and educational users to create, collaborate on, share, and play games with minimal barriers—combined with powerful, extensible tools for experienced creators to build complex, high-performance 3D and 2D experiences that scale across diverse hardware.
+To integrate Godot Engine concepts seamlessly, adopt and adapt its core philosophies into the JavaBlocks architecture: a node-based scene hierarchy for intuitive object management, reusable scenes as composable units, a signal-based event system for decoupled communication between components, resource management for efficient asset handling, editor extensibility through plugins, and a scripting language that mirrors GDScript's simplicity (implemented via embeddable Java or GraalVM-based scripting). This integration enhances modularity, promotes code reuse, and facilitates rapid prototyping, aligning with Godot's open-source ethos while maintaining pure Java purity.
+The suite must leverage LibGDX exclusively as the foundational library for core functionalities including rendering, physics simulation, audio processing, input management, and cross-platform deployment. No external non-Java dependencies shall be introduced beyond standard LibGDX extensions (e.g., Box2D for 2D physics, with custom integrations for 3D via LibGDX's OpenGL ES capabilities). All components shall be developed in pure Java code, ensuring seamless cross-platform compatibility across desktop environments (Windows, macOS, Linux), mobile platforms (Android and iOS via RoboVM or equivalent bridging), and web targets (HTML5 via GWT compilation). This pure Java approach prioritizes portability, security, and ease of distribution without reliance on native code or external runtimes.
+Core Architectural Guidelines and Design Principles
+
+Modular Gradle Structure and Build Automation: Organize the entire project into a multi-module Gradle setup for optimal separation of concerns, efficient dependency management, and streamlined builds. Define the following modules with detailed interdependencies:
+core: Houses shared engine logic, including an entity-component-system (ECS) architecture enhanced with Godot-inspired node hierarchies (where nodes serve as entities with parent-child relationships for scene composition), the main rendering pipeline, physics integration, audio subsystems, input handling, and foundational networking utilities. This module serves as the dependency hub for all others.
+editor: Contains the visual Studio-like graphical user interface (GUI), built using LibGDX's Scene2D.ui toolkit for cross-platform consistency or integrated with Swing/AWT for enhanced desktop features. Includes viewport previews, hierarchy inspectors, drag-and-drop interfaces, and real-time feedback mechanisms, with Godot-like node tree views for editing scene structures.
+server: Dedicated to backend services for multiplayer hosting, persistent data storage (using embedded databases like H2 or serialized files), cloud simulation (initially local, with hooks for AWS/GCP integration), and API endpoints for client-server communication, incorporating Godot's resource preloading concepts for efficient data syncing.
+client-desktop: Platform-specific launcher for desktop environments, handling native windowing, full-screen modes, and OS-specific optimizations like file system access, with Godot-style export templates for packaging.
+client-android: Android-specific entry point, integrating with LibGDX's Android backend for touch controls, sensor inputs (e.g., accelerometer), and Google Play Services for achievements, adapted to Godot's mobile export workflows.
+client-ios: iOS-specific launcher via RoboVM, supporting Apple-specific features like Game Center integration and haptic feedback, mirroring Godot's iOS deployment strategies.
+client-html: Web launcher using GWT for browser deployment, with WebGL rendering and WebSocket-based networking, ensuring Godot-like web export compatibility.
+assets: Specialized tools for asset importing, texture packing (using LibGDX's TexturePacker), model conversion, and management systems, including compression and versioning, integrated with Godot's resource system for unique resource paths and autoloading.
+plugins: Framework for loading and managing third-party extensions, with a plugin loader using Java's ServiceLoader or reflection for dynamic integration, directly inspired by Godot's editor plugin system for custom tools and inspectors.
+marketplace: Module for handling asset and game discovery, virtual economy simulations, and moderation queues, with database schemas for catalogs, enhanced by Godot's scene packing for marketplace item distribution.
+tools: Utility module for ancillary features like profilers, debuggers, and automation scripts, including Godot-like tool scripts for editor automation.
+Use Gradle's multi-project build configurations for efficient compilation, with scripts for automated testing, packaging (JARs, APKs, etc.), and deployment. Implement hot-reloading mechanisms for assets, scripts, and nodes during development to enable rapid iteration without full recompiles, akin to Godot's live editing.
+
+Entity-Component-System (ECS) Foundation and Performance Optimization: Adopt a high-performance ECS architecture, inspired by libraries like Artemis-ODB but implemented custom in pure Java for full control, and fused with Godot's node system. Entities act as lightweight identifiers for game objects (nodes); components encapsulate data (e.g., TransformComponent for position/rotation/scale, SpriteRendererComponent for visuals, RigidBodyComponent for physics properties); systems handle batch processing of logic (e.g., RenderingSystem for drawing, PhysicsSystem for simulations, AnimationSystem for state updates). Nodes support hierarchical parenting (e.g., child nodes inherit transforms), ready/enter_tree/exit_tree signals for lifecycle management, and groups for tagging and querying. This design ensures scalability for large worlds, avoids deep inheritance hierarchies that can lead to performance bottlenecks, and facilitates easy serialization/deserialization for scene saving/loading using Java's built-in ObjectOutputStream or custom binary formats, with Godot-style scene files (.tscn equivalents in XML/JSON).
+Performance Best Practices: Prioritize zero garbage collection in critical hot paths by extensively using LibGDX's pooling utilities (e.g., Pools for object reuse, Array for collections, ObjectMap for key-value storage). Optimize rendering with techniques such as sprite batching, frustum culling to avoid drawing off-screen objects, level-of-detail (LOD) systems for distant assets, and multi-threaded processing where applicable (e.g., background asset loading). Integrate profiling tools directly into the engine, using LibGDX's built-in performance monitors and custom overlays to display FPS, CPU/GPU usage, memory allocation, and draw calls in real-time, with Godot-like diagnostic commands for runtime inspection. Regularly benchmark against Roblox-like scenarios (e.g., 100+ concurrent entities) and apply optimizations like spatial partitioning (quadtrees/octree for collision checks) to maintain 60 FPS on mid-range hardware, incorporating Godot's process modes (always, physics, idle) for update prioritization.
+
+
+Detailed Engine Core Requirements and Implementations
+Implement a robust, feature-rich game engine that mirrors Roblox's core capabilities while enhancing them for modern 2025 standards, including support for emerging technologies like AR/VR hooks, and integrating Godot's modular node-based design for better organization.
+
+Rendering and Graphics Subsystem:
+Full 3D rendering support utilizing LibGDX's ModelBatch for mesh drawing, DecalBatch for billboards, and ShaderProvider for custom GLSL shaders. Implement physically-based rendering (PBR) pipelines with metallic/roughness workflows, dynamic lighting systems (point lights, spot lights, directional lights with cascading shadow maps), real-time shadows using variance shadow mapping or PCF filtering, particle systems via LibGDX's ParticleEffect with emitters for smoke/fire/explosions, and post-processing effects including bloom for glow, screen-space ambient occlusion (SSAO) for depth realism, depth-of-field for focus blurring, and anti-aliasing (FXAA or MSAA).
+Advanced Graphics Features: Unified lighting management with deferred rendering options for efficiency, occlusion culling using hardware queries or software portals, real-time global illumination approximations via voxel cone tracing or baked lightmaps, and high-fidelity avatar rendering with support for lifelike motions (e.g., procedural running, climbing, swimming animations blended with physics). Include 2D/3D hybrid modes with seamless switching between orthographic and perspective projections, inspired by Godot's CanvasItem and Spatial nodes.
+Material and Shader Editor: Provide in-engine tools for creating and editing materials, supporting texture maps (diffuse, normals, specular, emissive), procedural textures (noise functions), and custom shader authoring with syntax highlighting and live previews, using Godot-like shader languages adapted to GLSL.
+Cross-Platform Adaptive Graphics: Automatic settings tiers (low/medium/high/ultra) that adjust resolution, texture quality, shadow resolution, and effect levels based on detected hardware, ensuring optimal performance on mobile devices (e.g., downscaling for Android) while maximizing fidelity on desktops, with Godot's viewport scaling for resolution independence.
+
+Physics Engine Integration and Enhancements:
+Integrate and extend Box2D for 2D physics simulations, handling circles, polygons, chains, and edge shapes with continuous collision detection, mapped to Godot-like PhysicsBody2D nodes. For 3D, implement or wrap JBullet/JBox2D equivalents for rigid bodies, soft bodies, collisions (broadphase/narrowphase with AABB/Sphere checks), joints (hinge, slider, distance), forces (e.g., impulses, torques), raycasting for queries, and constraints (e.g., motors, limits), using Godot-inspired PhysicsServer for abstraction.
+Multiplayer Physics Support: Distributed simulation with client-side prediction for responsive inputs, server-side authority for reconciliation to prevent cheating, and rollback networking for lag compensation in fast-paced games, with signals for collision events.
+Specialized Physics Features: Customizable gravity vectors per scene, friction and restitution materials, buoyancy simulations for water bodies (with wave effects), vehicle physics (wheels with suspension, traction), ragdoll systems for character death animations, and destructible environments using fracture algorithms or voxel-based breaking, integrated via Godot-like Area nodes for trigger zones.
+
+Audio System and Sound Design Tools:
+Spatial 3D audio implementation with Doppler shift effects for moving sources, distance attenuation models (linear/logarithmic), and environmental reverb zones (e.g., echo in caves) using LibGDX's Sound and Music APIs, extended with OpenAL bindings where platform-supported, and Godot's AudioStreamPlayer nodes for management.
+Advanced Audio Features: Real-time voice chat with microphone recording/playback, noise suppression hooks, and moderation filters (e.g., profanity detection). Support for layered soundscapes, adaptive music (fading based on gameplay states), and positional audio for immersive multiplayer experiences, with signals for audio events like completion.
+
+Input and Control Handling:
+Unified input abstraction layer supporting keyboard (key events), mouse (clicks, drags, scrolls), touch gestures (pinch, swipe), gamepad controllers (buttons, analogs, vibration), and emerging inputs like VR/AR (head tracking, hand gestures via optional extensions), using Godot-inspired Input singleton for global access.
+Customization and Adaptability: In-editor remapping tools, platform-adaptive schemes (e.g., virtual joysticks on mobile), and accessibility options (e.g., color inversion, simplified controls), with action mappings for abstract inputs.
+
+Networking and Multiplayer Framework:
+Real-time client-server architecture using KryoNet or LibGDX's Net API for reliable UDP/TCP communication, with serialization via Kryo for efficient data transfer, enhanced by Godot's MultiplayerAPI for peer-to-peer or dedicated server modes.
+Comprehensive Multiplayer Features: Entity replication (delta compression for updates), lag compensation techniques (interpolation/extrapolation), matchmaking queues (skill-based or region-based), party systems for group joining, server authority models to validate actions and prevent exploits, and basic anti-cheat measures (e.g., speed hacks detection via velocity checks), using signals for network events.
+Scalability Enhancements: Support for massive concurrent users through instanced worlds (sharded servers), seamless zone loading (streaming assets as players move), and dedicated server tools for hosting custom games, with Godot-like RPC (remote procedure calls) for synchronization.
+
+Scripting and Game Logic Systems:
+Core scripting in pure Java for robust behaviors, events, and AI logic, with optional embeddable scripting languages (e.g., GraalVM for JavaScript-like syntax to lower entry barriers for beginners), designed to emulate GDScript's concise, Pythonic style with autocompletion and error checking.
+Visual Scripting Integration: Node-based editor for drag-and-connect logic blocks (e.g., if-then nodes, loops, variables), convertible to Java code for advanced editing, inspired by Godot's VisualScript.
+
+AI and Procedural Generation Tools:
+Built-in AI frameworks for pathfinding (A* with navmeshes), behavior trees for NPCs (e.g., patrol, attack states), and finite state machines, integrated as Godot-like Node extensions.
+Procedural Content Generation: Algorithms for terrain (Perlin noise, diamond-square), mesh variations (e.g., randomized buildings), object placement (scattering foliage), and AI-assisted tools like text-to-3D mesh prompts (simulated via local algorithms or placeholders for future ML integration), with Godot's PackedScene for procedural instantiation.
+
+
+Comprehensive Creation Tools (JavaBlocks Studio)
+Develop a full-fledged, intuitive visual editor akin to Roblox Studio, augmented with 2025-era enhancements for productivity and creativity, and deeply integrated with Godot's editor paradigms:
+
+Interface and Workflow Design:
+Highly customizable GUI with docking panels for flexibility, a hierarchical scene tree for object navigation (mirroring Godot's SceneTree), detailed property inspectors with live editing (e.g., sliders for values, color pickers), an asset browser with thumbnails and search, and multi-viewport setups (e.g., four-split views: perspective, orthographic, top-down, wireframe).
+Interaction Mechanics: Precise drag-and-drop for object placement with grid/snapping options, transform gizmos (translate, rotate, scale with axis locks), undo/redo stacks, and contextual menus for quick actions, including Godot's remote inspector for runtime editing.
+
+World Building and Environment Tools:
+Advanced Terrain Editor: Sculpting brushes (raise/lower/smooth), texture painting layers (grass, rock, sand with blending), erosion simulations (hydraulic/thermal), procedural generation parameters (seed-based heightmaps, biomes with vegetation auto-placement), and foliage systems (instanced rendering for performance), built as Godot-like TileMap or HeightMap nodes.
+Environmental Effects: Dynamic water bodies with reflections/refractions, weather simulations (rain particles, fog volumes, wind forces on objects), day-night cycles with sun/moon positioning, and skybox editors for custom horizons, using Godot's Environment node.
+
+Asset Management and Workflow:
+Importer Pipelines: Support for standard formats like OBJ/FBX for models, PNG/JPG for textures, Spine JSON for skeletal animations, with automatic conversion and optimization (e.g., mipmapping), managed via Godot's Resource format.
+Prefab and Versioning Systems: Reusable prefab hierarchies for complex objects (e.g., pre-built houses as PackedScenes), dependency tracking to handle updates, and integrated version control (e.g., simple Git-like branching for scenes).
+
+Animation and Character Rigging:
+Keyframe-Based Editor: Timeline scrubbing, curve editors for easing, blend trees for state transitions (idle to run), inverse kinematics (IK) solvers for limb positioning, and rigging tools for bone hierarchies with skinning, inspired by Godot's AnimationPlayer and Skeleton nodes.
+
+UI/UX Designer and Interaction:
+Canvas System: Layered builder for HUD elements (health bars, inventories), responsive layouts for different screen sizes, event binding (e.g., button clicks to scripts), and theme editors for consistent styling, using Godot's Control nodes for UI hierarchy.
+
+Collaboration and Team Features:
+Real-Time Multi-User Editing: Networked sessions for simultaneous work, with live cursors, chat integration, conflict resolution (merge tools), and session recording for playback, extended with Godot's collaborative editing plugins.
+Version History: Timestamped snapshots, diff viewers for changes, and collaborative comments/annotations on objects.
+
+Testing, Debugging, and Simulation:
+In-Editor Profiler: Detailed breakdowns of CPU/GPU bottlenecks, memory leaks detection, and heatmaps for performance hotspots, akin to Godot's Profiler.
+Debugging Tools: Script breakpoints, variable watches, console logging with filters, and multi-device emulation (e.g., simulate mobile inputs on desktop), with Godot's debugger integration.
+Playtesting Modes: Single-player simulation, mocked multiplayer (bots for testing), and exportable builds for external testing, using Godot-like play scene buttons.
+
+
+Asset Marketplace and Virtual Economy System
+
+Catalog and Discovery Mechanisms:
+Searchable Database: Advanced search with filters (price, ratings, categories like models/scripts/animations/audio), thumbnail previews, and recommendation algorithms based on user history, with Godot scene exports as marketplace items.
+Community Features: User ratings (1-5 stars), detailed reviews with screenshots, and moderation queues for approvals (automated checks for duplicates/IP issues).
+
+Monetization and Economy:
+Virtual Currency System: "JavaBucks" for transactions, with earning models from game plays, asset sales, or premium subscriptions.
+Revenue Sharing: Developer cuts (e.g., 70% to creators), analytics dashboards for tracking downloads/sales/engagement, and in-game purchases (e.g., cosmetic items).
+Avatar Customization Marketplace: Extensive editor for personalization, with user-created items (clothing, accessories, emotes) sold via the catalog, using Godot's Theme resources.
+
+
+Publishing and Distribution Platform
+
+Deployment Workflow:
+One-Click Publishing: Upload to a central simulated server or cloud, with automated versioning, changelog requirements, and rollback options, mirroring Godot's export presets.
+Game Metadata Tools: Editors for thumbnails, trailers (video embeds), descriptions, tags, and SEO optimizations for discoverability.
+
+Cross-Platform Support and Optimization:
+Unified Builds: Generate executables/APKs/web bundles from a single codebase, with adaptive features like touch vs. mouse controls, using Godot-inspired export templates.
+Performance Tuning: Device-specific profiles to ensure compatibility, including low-end mobile optimizations (reduced polygons, compressed assets).
+
+Discovery and Analytics Features:
+Algorithms for Trending Games: Based on play counts, ratings, and social shares; curated categories (action, simulation, RPG).
+Player Statistics: Dashboards for developers showing retention rates, session lengths, crash reports, and heatmaps of player interactions.
+
+
+Social and Community Integration Features
+
+Profiles and Social Networking:
+User Avatars and Profiles: Customizable 3D models, bio sections, achievement showcases, friends lists (scalable to 1000+), private messaging with attachments, and groups/clans for organized communities, with Godot signals for social events.
+Privacy Controls: Friend request approvals, block lists, and visibility settings.
+
+In-Game Social Tools:
+Chat Systems: Text-based with emojis/filters, voice chat with spatial audio and transcription, emotes (animated gestures), and party systems for seamless game joining.
+Moderation: Real-time filters for inappropriate content, user reports with admin reviews.
+
+Events, Challenges, and Engagement:
+Platform-Wide Events: Timed challenges, seasonal themes, tournaments with prizes.
+Reward Systems: Badges, achievements, leaderboards (global/friends), and progression trees to encourage participation.
+
+
+Security, Moderation, and Infrastructure Components
+
+Safety and Compliance Tools:
+Account Security: Robust authentication with passwords, two-factor options, and session management.
+Content Moderation: AI-assisted filters for text/voice/images (e.g., keyword detection, image hashing for duplicates), age verification prompts, maturity ratings (e.g., E for everyone), and parental controls (playtime limits, spending caps).
+Legal Compliance: Built-in hooks for GDPR/CCPA data handling, accessibility features (e.g., screen reader support, color-blind modes).
+
+Data Persistence and Backend:
+Cloud Saves: Serialized storage for player progress, inventories, and game states, with encryption for sensitive data, using Godot's ConfigFile for settings.
+Database Integration: Use embedded H2 for local dev, with scalability to PostgreSQL for production.
+
+Scalability and Reliability:
+Load Balancing: Designs for distributed servers, auto-scaling based on user load.
+Backup and Recovery: Automated snapshots, error logging with stack traces.
+
+Extensibility and Plugin Ecosystem:
+Plugin System: Marketplace for third-party tools (e.g., advanced importers, AI behaviors), with sandboxed loading to prevent crashes, fully emulating Godot's plugin architecture.
+API Exposure: RESTful endpoints for external integrations, mods, or tools, with comprehensive documentation.
+
+
+Begin the implementation process by first defining the detailed Gradle project structure, including build.gradle files for each module with dependencies and plugins. Then, proceed in structured phases: (1) Establish core engine foundations (rendering, physics, input, node hierarchy, signals); (2) Build editor basics (GUI, world tools, scene management); (3) Integrate multiplayer, social, and collaboration features with Godot-inspired networking; (4) Develop marketplace, publishing, and monetization systems; (5) Add polish, optimizations, security, and extensibility including plugin support. For each phase, provide exhaustive code examples (full classes/methods with comments), architectural diagrams (text-based UML or ASCII art), step-by-step explanations, unit/integration tests (using JUnit), and performance benchmarks. Solicit user feedback after each major phase to refine requirements and iterate on designs. Ensure the entire platform remains beginner-accessible with tutorials/onboarding wizards, performant across devices, and scalable to support a vibrant, growing creator community akin to Roblox's ecosystem, enriched by Godot's flexible, node-centric approach.
