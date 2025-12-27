@@ -1,0 +1,7 @@
+// assets/build.gradle
+dependencies {
+    implementation project(':core')
+    
+    // Asset processing dependencies
+    implementation 'com.badlogicgames.gdx:gdx-tools:1.12.1'
+}

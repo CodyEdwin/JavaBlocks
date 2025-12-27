@@ -1,0 +1,16 @@
+// core/build.gradle
+dependencies {
+    // Core engine dependencies - minimal external dependencies
+    // All core functionality is built on LibGDX foundation
+}
+
+jar {
+    manifest {
+        attributes(
+            'Implementation-Title': 'JavaBlocks Core',
+            'Implementation-Version': project.version,
+            'Bundle-SymbolicName': 'com.javablocks.core',
+            'Bundle-Version': project.version
+        )
+    }
+}

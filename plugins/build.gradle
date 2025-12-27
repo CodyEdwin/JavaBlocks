@@ -1,0 +1,9 @@
+// plugins/build.gradle
+dependencies {
+    implementation project(':core')
+    implementation project(':assets')
+    
+    // Plugin system dependencies
+    implementation 'org.osgi:org.osgi.core:6.0.0'
+    implementation 'org.reflections:reflections:0.10.2'
+}

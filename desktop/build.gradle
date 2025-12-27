@@ -1,0 +1,45 @@
+// desktop/build.gradle
+plugins {
+    id 'application'
+}
+
+dependencies {
+    implementation project(':core')
+    implementation project(':assets')
+    
+    // Desktop-specific dependencies
+    implementation 'com.badlogicgames.gdx:gdx-backend-lwjgl3:1.12.1'
+    implementation 'com.badlogicgames.gdx:gdx-platform:1.12.1:natives-desktop'
+    implementation 'com.badlogicgames.gdx:gdx-box2d-platform:1.12.1:natives-desktop'
+    implementation 'com.badlogicgames.gdx:gdx-freetype-platform:1.12.1:natives-desktop'
+}
+
+application {
+    mainClass = 'com.javablocks.desktop.DesktopLauncher'
+}
+
+// Ensure proper task dependencies
+jar.dependsOn(project(':core').jar)
+jar.dependsOn(project(':assets').jar)
+
+jar {
+    manifest {
+        attributes(
+            'Implementation-Title': 'JavaBlocks Desktop',
+            'Implementation-Version': project.version,
+            'Main-Class': 'com.javablocks.desktop.DesktopLauncher',
+            'Bundle-SymbolicName': 'com.javablocks.desktop',
+            'Bundle-Version': project.version
+        )
+    }
+    
+    // Include all dependencies in the jar
+    from {
+        configurations.runtimeClasspath.collect { it.isDirectory() ? it : zipTree(it) }
+    } {
+        exclude 'META-INF/LICENSE*'
+        exclude 'META-INF/NOTICE*'
+    }
+    
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}

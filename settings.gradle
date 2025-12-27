@@ -1,0 +1,12 @@
+// settings.gradle
+rootProject.name = 'JavaBlocks'
+
+include 'core'
+include 'editor'
+include 'desktop'
+include 'assets'
+include 'plugins'
+include 'server'
+
+// Android module requires additional setup - uncomment to include
+// include 'android'

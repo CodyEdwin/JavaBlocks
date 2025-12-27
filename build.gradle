@@ -1,0 +1,125 @@
+// build.gradle - Root build file
+allprojects {
+    apply plugin: 'java'
+    apply plugin: 'eclipse'
+    apply plugin: 'idea'
+
+    group = 'com.javablocks'
+    version = '1.0.0'
+
+    sourceCompatibility = 21
+    targetCompatibility = 21
+
+    java {
+        withJavadocJar()
+        withSourcesJar()
+    }
+
+    tasks.withType(JavaCompile).configureEach {
+        options.encoding = 'UTF-8'
+        options.compilerArgs << '-parameters' << '-Xlint:unchecked' << '-Xlint:deprecation'
+    }
+
+    tasks.withType(Javadoc).configureEach {
+        options.addStringOption('Xdoclint:all', '-quiet')
+        options.author = true
+        options.version = true
+    }
+
+    repositories {
+        mavenCentral()
+        maven { url 'https://jitpack.io' }
+        maven { url 'https://s3.amazonaws.com/libgdx-repository/' }
+    }
+}
+
+subprojects {
+    apply plugin: 'java-library'
+
+    java {
+        registerFeature('testSupport') {
+            usingSourceSet(sourceSets.test)
+        }
+    }
+
+    dependencies {
+        // Core LibGDX dependencies
+        api 'com.badlogicgames.gdx:gdx:1.12.1'
+        api 'com.badlogicgames.gdx:gdx-backend-lwjgl3:1.12.1'
+        api 'com.badlogicgames.gdx:gdx-backend-headless:1.12.1'
+        api 'com.badlogicgames.gdx:gdx-platform:1.12.1:natives-desktop'
+        api 'com.badlogicgames.gdx:gdx-box2d:1.12.1'
+        api 'com.badlogicgames.gdx:gdx-box2d-platform:1.12.1:natives-desktop'
+        api 'com.badlogicgames.gdx:gdx-freetype:1.12.1'
+        api 'com.badlogicgames.gdx:gdx-freetype-platform:1.12.1:natives-desktop'
+        api 'com.badlogicgames.gdx:gdx-tools:1.12.1'
+
+        // JSON processing
+        api 'com.google.code.gson:gson:2.10.1'
+
+        // Utilities
+        api 'org.slf4j:slf4j-api:2.0.9'
+        api 'org.apache.commons:commons-lang3:3.14.0'
+
+        // Testing
+        testImplementation 'org.junit.jupiter:junit-jupiter-api:5.10.1'
+        testImplementation 'org.junit.jupiter:junit-jupiter-params:5.10.1'
+        testImplementation 'org.mockito:mockito-core:5.8.0'
+        testImplementation 'org.mockito:mockito-junit-jupiter:5.8.0'
+        testRuntimeOnly 'org.junit.jupiter:junit-jupiter-engine:5.10.1'
+    }
+
+    test {
+        useJUnitPlatform()
+        testLogging {
+            events 'passed', 'skipped', 'failed'
+            showStandardStreams = false
+        }
+    }
+
+    sourceSets {
+        main {
+            java.srcDirs = ['src/main/java']
+            resources.srcDirs = ['src/main/resources']
+        }
+        test {
+            java.srcDirs = ['src/test/java']
+            resources.srcDirs = ['src/test/resources']
+        }
+    }
+
+   jar {
+        manifest {
+            attributes(
+                'Implementation-Title': project.name,
+                'Implementation-Version': project.version,
+                'Implementation-Vendor': 'JavaBlocks Team',
+                'Built-By': System.getProperty('user.name'),
+                'Build-Date': new Date().format("yyyy-MM-dd HH:mm:ss"),
+                'Created-By': "Gradle ${gradle.gradleVersion}"
+            )
+        }
+    }
+}
+
+task cleanAll(type: Delete) {
+    delete rootProject.buildDir
+    subprojects*.buildDir
+}
+
+task allTests {
+    dependsOn subprojects*.test
+}
+
+allprojects {
+    tasks.withType(JavaCompile).configureEach {
+        options.incremental = true
+    }
+}
+
+wrapper {
+    gradleVersion = '8.5'
+    distributionUrl = 'https://services.gradle.org/distributions/gradle-8.5-all.zip'
+}
+
+defaultTasks 'build', 'test'

@@ -1,0 +1,31 @@
+// server/build.gradle
+plugins {
+    id 'application'
+}
+
+dependencies {
+    implementation project(':core')
+    implementation project(':assets')
+    
+    // Server dependencies
+    implementation 'com.badlogicgames.gdx:gdx-backend-headless:1.12.1'
+    implementation 'com.badlogicgames.gdx:gdx-platform:1.12.1:natives-desktop'
+    implementation 'io.netty:netty-all:4.1.105.Final'
+    implementation 'com.esotericsoftware:kryonet:2.22.0-RC1'
+}
+
+application {
+    mainClass = 'com.javablocks.server.GameServer'
+}
+
+jar {
+    manifest {
+        attributes(
+            'Implementation-Title': 'JavaBlocks Server',
+            'Implementation-Version': project.version,
+            'Main-Class': 'com.javablocks.server.GameServer',
+            'Bundle-SymbolicName': 'com.javablocks.server',
+            'Bundle-Version': project.version
+        )
+    }
+}

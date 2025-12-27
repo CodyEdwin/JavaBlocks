@@ -1,0 +1,29 @@
+// editor/build.gradle
+plugins {
+    id 'application'
+}
+
+dependencies {
+    implementation project(':core')
+    
+    // VisUI for editor UI
+    implementation 'com.kotcrab.vis:vis-ui:1.5.3'
+    
+    // Additional editor dependencies can be added here
+}
+
+application {
+    mainClass = 'com.javablocks.editor.JavaBlocksStudio'
+}
+
+jar {
+    manifest {
+        attributes(
+            'Implementation-Title': 'JavaBlocks Studio',
+            'Implementation-Version': project.version,
+            'Main-Class': 'com.javablocks.editor.JavaBlocksStudio',
+            'Bundle-SymbolicName': 'com.javablocks.editor',
+            'Bundle-Version': project.version
+        )
+    }
+}
