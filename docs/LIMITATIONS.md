@@ -35,9 +35,12 @@ JavaBlocks is a working foundation, not a finished Roblox-scale production platf
 
 ## Editor
 
-- Studio is a functional single-scene editor (tree, inspector fields, console, undo/redo, play/pause/stop, AI window, live 3D preview). It does not yet implement drag-and-drop in the viewport, gizmo handles, multi-selection, a tabbed/dockable multi-viewport layout, timeline/animation editor, terrain sculpt brush, UI canvas designer, asset browser thumbnails, remote inspector or collab cursors.
+- Studio is a functional single-scene editor rebuilt on the in-house `ui` design system: branded toolbar with grouped icon/text actions, searchable icon scene tree with keyboard navigation, collapsible inspector cards with material chips and validation, coloured filterable console with history, status bar (message, stats, FPS, controller, mode), bottom-left toasts, `Ctrl+K` command palette, `F1` shortcut dialog, themed AI window and runtime dark/light theme switching (dark default). It does not yet implement drag-and-drop in the viewport, gizmo handles, multi-selection, a tabbed/dockable multi-viewport layout, timeline/animation editor, terrain sculpt brush, UI canvas designer, asset browser thumbnails, remote inspector or collab cursors.
+- **UI library limits:** the `ui` module uses LibGDX's bundled bitmap font scaled to caption/body/heading/title sizes (no TrueType/FreeType custom font loading yet), generates icons/rounded nine-patches in code (no SVG/atlas import), and has no docking framework, virtualized tables, colour picker or focus-ring keyboard traversal. The light theme keeps the console as a light surface rather than a dark terminal. Studio's inspector exposes material presets/name and transforms; script properties are still set through `EditorModel`, console commands or `.jbs` files.
+- **Window sizing:** Studio clamps its initial window to the usable desktop area (leaving room for title bars/taskbars) and adapts console height to window height. Very small screens below ~1180×600 are not a design target; the console/inspector scroll rather than rearrange into a compact/mobile layout.
 - Saving/loading uses explicit paths; there is no native file dialog. Scene-level undo covers edits; terrain brush and multi-user undo are not present.
-- The AI panel is smoke-launched and its client/protocol path is tested; no live model prompt is issued automatically during tests. OpenCode can edit files, but Studio does not auto-reload a saved scene from disk after an AI edit.
+- The AI panel is launched and its client/protocol path is tested; no live model prompt is issued automatically during tests. OpenCode can edit files, but Studio does not auto-reload a saved scene from disk after an AI edit.
+- The scripted `uiJourney` exercises real Scene2D input events under Xvfb/hardware; physical mouse/keyboard feel, display-scaling edge cases (HiDPI/Wayland fractional scaling) and real window-manager decorations should be confirmed interactively.
 
 ## Backend, marketplace and economy
 
@@ -55,4 +58,4 @@ JavaBlocks is a working foundation, not a finished Roblox-scale production platf
 
 ## Testing
 
-- `./gradlew test` covers logic, real TCP loopback, HTTP REST, H2 persistence and CLI flows. Native GL, Android/iOS/GWT builds and external SDK packaging are outside JVM unit tests; GL is covered only by Xvfb smoke runs recorded in `docs/VERIFICATION.md`.
+- `./gradlew test` covers logic, real TCP loopback, HTTP REST, H2 persistence, CLI flows and GL-free UI models/themes/masks/window fitting. Native GL, Android/iOS/GWT builds and external SDK packaging are outside JVM unit tests; GL is covered by Xvfb/hardware smoke runs and the scripted `:client-desktop:uiJourney` recorded in `docs/VERIFICATION.md`.

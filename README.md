@@ -6,7 +6,9 @@ JavaBlocks is a working multi-module engine foundation built with **Java 21**, *
 
 ![JavaBlocks Neon Plaza PBR demo](docs/images/neon-plaza-demo.png)
 
-![JavaBlocks Studio](docs/images/studio.png)
+![JavaBlocks Studio dark mode](docs/images/studio.png)
+
+*Studio Dark (default). [Light mode](docs/images/studio-light.png) and a full [UI Guide](docs/UI_GUIDE.md) are included.*
 
 > **Scope note:** Everything in this repository is real, compiling, tested code. Android/iOS/HTML final binaries, cloud hosting, real-money payments and film-grade ray tracing require external SDKs/services and are represented by pure-Java adapters, export staging and honest extension points. See [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
 
@@ -28,8 +30,13 @@ cd JavaBlocks
 # Run the interactive PBR showcase (arrow keys orbit, +/- zoom, Space auto-orbit, Esc quits)
 ./gradlew :client-desktop:run --args="demo"
 
-# Run JavaBlocks Studio (live 3D viewport, scene tree, inspector, console, play mode, AI panel)
+# Run JavaBlocks Studio (live 3D viewport, searchable scene tree, collapsible inspector with
+# material chips, coloured console, status bar, toasts, Ctrl+K command palette, light/dark theme,
+# play mode and AI panel). Window size automatically fits the current screen.
 ./gradlew :client-desktop:run --args="studio"
+
+# Run the scripted Studio UI journey (real Scene2D input events, assertions and screenshots)
+xvfb-run -a -s "-screen 0 1440x900x24" env LIBGL_ALWAYS_SOFTWARE=1 ./gradlew :client-desktop:uiJourney
 
 # Xbox One controller (USB or Bluetooth) works in both apps:
 #   Demo:   right stick orbit, LT/RT zoom, A auto-orbit, X reset view, Menu exit
@@ -73,9 +80,10 @@ The OpenCode integration uses the **locally installed, already-authenticated `op
 | `assets` | OBJ importer, PNG/JPEG metadata, pure-Java PNG encoder, procedural textures, atlas packer, versioned `AssetRegistry` with SHA-256 checksums/dependency graph/rollback, `AssetPipeline`, `HotReloadService` |
 | `plugins` | Permissioned plugin sandbox, namespaced commands/panels/events, rollback on failure, `ServiceLoader` discovery and a sample tutorial plugin |
 | `opencode` | OpenCode CLI client (`opencode run --format json`), NDJSON event parser, session continuation, prompt builder, project scaffolding (`opencode.json`, `AGENTS.md`, skill) |
+| `ui` | Procedural design system: `UiPalette`/`UiTheme` tokens (dark default, high-contrast, light), generated icons/rounded nine-patch drawables, `UiSkinBuilder`, styled components, tree view, collapsible sections, status bar, toasts, command palette, dialogs |
 | `marketplace` | H2 persistence, PBKDF2 auth/sessions/roles, JavaBucks wallet/ledger with 70/30 revenue split, catalog/search/recommendations, buyer ratings, moderation queue + text policy + duplicate fingerprinting, friends/messages/parties, AES-GCM cloud saves, analytics summaries |
 | `server` | JDK HttpServer REST API over the marketplace services, demo seed data, runnable backend |
-| `editor` | Undoable `EditorModel` (hierarchy, inspector, console, isolated play sessions, profiler), LWJGL3 Scene2D.ui **Studio** application with live 3D preview and AI panel, and `Lwjgl3GamepadBackend` (GLFW Xbox standard gamepad mapping) |
+| `editor` | Undoable `EditorModel` (hierarchy, inspector, console, isolated play sessions, profiler), LWJGL3 **Studio** built on the `ui` design system with live 3D preview and AI panel, `StudioWindow` screen-fitting window sizing, and `Lwjgl3GamepadBackend` (GLFW Xbox standard gamepad mapping) |
 | `client-desktop` | Runnable desktop launcher: Studio and the interactive Neon Plaza PBR demo |
 | `client-android`, `client-ios`, `client-html` | Pure-Java platform adapters (touch controls, Game Center/haptic hooks, WebSocket URL derivation) and honest export profiles for unavailable SDK toolchains |
 | `tools` | `jb` CLI: project scaffolding, scene validation, AI prompts, export staging, plugin listing |
@@ -166,13 +174,42 @@ JB Script supports variables, functions/recursion, if/elif/else, while, for-in, 
 
 ### JavaBlocks Studio
 
-- Live 3D viewport with the same PBR renderer used by the demo.
-- Scene tree with selection, quick add cube/sphere, delete.
-- Inspector: name, position, rotation Y, scale, material; undoable apply.
-- Console: `spawn`, `delete`, `rename`, `select`, `play`, `pause`, `stop`, `save`, `load`, `stats`, `help`.
-- Play mode runs an **isolated clone** of the scene and executes attached JB Scripts; editing is locked while playing.
-- Plugins loaded through `ServiceLoader`; AI Help window wired to OpenCode.
-- Headless `EditorModel` is fully tested; the LWJGL3 application was smoke-tested under Xvfb (screenshot above).
+Studio is rebuilt on the in-house **`ui` design system** (`com.javablocks.ui`) and ships dark mode by
+default with a runtime **light mode** toggle (toolbar sun/moon button or command palette). Everything
+is generated at runtime — rounded panels, 32 icons, checkboxes, scrollbars — with no external image
+or font assets.
+
+- **Branded toolbar** with grouped icon + text actions: New, Save, Undo/Redo, AI Help, Play/Pause/Stop,
+  command palette, theme toggle and help.
+- **Searchable scene tree** with type icons, count badges, selection highlights, chevron
+  expand/collapse and full keyboard navigation (arrows + Enter).
+- **Collapsible inspector cards**: Node (name, visible toggle), Transform (compact Position /
+  Rotation / Scale rows), Appearance (8 material preset chips + custom material field) and Details.
+  Apply/revert buttons with validation, error/success toasts and undoable changes; inputs are
+  disabled in play mode.
+- **Viewport overlay**: mode pill (EDIT MODE / PLAYING / PAUSED), orbit/zoom hint, Reset View, and
+  shortcuts hint over the live PBR preview.
+- **Coloured console** with INFO/COMMAND/WARN/ERROR styles, live output filter, Clear button and
+  command history (`Up`/`Down`).
+- **Status bar** with tone-coloured messages, scene stats, FPS pill (green/amber/red), controller
+  pill and mode pill.
+- **Toasts** (auto-dismissing, stacked bottom-left of the viewport) for save, undo/redo, play/pause/
+  stop, add/delete, apply, console clear, controller connection and AI results.
+- **Command palette** (`Ctrl+K` or toolbar search button): fuzzy search over New/Save, playback,
+  undo/redo, add cube/sphere, delete, reset camera, toggle light/dark theme, AI window, clear console
+  and shortcuts.
+- **Keyboard shortcuts**: `Ctrl+S` save, `Ctrl+N` new scene, `Ctrl+Z` / `Ctrl+Y` (or
+  `Ctrl+Shift+Z`) undo/redo, `Ctrl+I` AI panel, `F1` help dialog, `Delete` delete node.
+- **Themed AI Game Builder window** wired to OpenCode with prompt placeholder, auto-approve option,
+  status line, async request handling, response scroller and toast/console feedback.
+- **Play mode** runs an **isolated clone** of the scene and executes attached JB Scripts; editing is
+  locked while playing. Plugins are loaded through `ServiceLoader`.
+- **Fits the screen**: `StudioWindow` clamps the initial size to the usable desktop area (e.g.
+  1440×801 client area on a 1600×900 display, smaller on 768p/720p laptops) and the console height
+  adapts to window height.
+- Headless `EditorModel` is fully tested; the UI library has GL-free model/theme/mask tests and
+  Studio has an end-to-end scripted UI journey (`./gradlew :client-desktop:uiJourney`) covering 74
+  assertions plus screenshots. See [docs/UI_GUIDE.md](docs/UI_GUIDE.md).
 
 ### Marketplace, economy, social and backend API
 
@@ -202,6 +239,7 @@ Run `./gradlew :server:run`, then log in with demo users `admin`, `creator`, `pl
 - [Phased build guide (phases 1–5, code examples)](docs/PHASES.md)
 - [Tutorials for beginners](docs/TUTORIALS.md)
 - [OpenCode AI integration](docs/OPENCODE_INTEGRATION.md)
+- [UI library and design system guide](docs/UI_GUIDE.md)
 - [Xbox One controller support](docs/CONTROLLER_SUPPORT.md)
 - [Verification record](docs/VERIFICATION.md)
 - [Benchmark results](docs/BENCHMARK_RESULTS.md)
@@ -215,8 +253,9 @@ Run `./gradlew :server:run`, then log in with demo users `admin`, `creator`, `pl
 - assets and plugins: importer/encoder/atlas/versioning/hot reload, ServiceLoader sample plugin, sandbox/rollback;
 - opencode: NDJSON parsing, session continuation, failure/timeout/missing binary, scaffold and prompt context with a fake executable;
 - marketplace/server: H2 services and full REST round-trip (auth → listing → moderation → purchase → rating → social → cloud save → analytics);
-- editor: undo/redo, inspector, console, isolated play mode, plugin scripts;
-- clients/tools/benchmarks: touch controls, WebSocket URLs, CLI scaffolding/export/AI with stub clients, benchmark correctness.
+- ui: palette contrast for dark/high-contrast/light, WCAG math, all 32 icon masks, rounded/outline masks, rounded pixmap pixels, tree expand/collapse/filter/selection/navigation, toast expiry/capacity/dismissal, command palette fuzzy ranking/navigation/execution/validation;
+- editor: undo/redo, inspector, console, isolated play mode, plugin scripts, Studio theme normalization and screen-fitting window bounds;
+- clients/tools/benchmarks: touch controls, WebSocket URLs, CLI scaffolding/export/AI with stub clients, benchmark correctness; `:client-desktop:uiJourney` drives Studio through real Scene2D mouse/key events and captures screenshots.
 
 ## License
 

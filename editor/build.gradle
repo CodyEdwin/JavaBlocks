@@ -1,5 +1,6 @@
 dependencies {
     api project(':core')
+    api project(':ui')
     api project(':assets')
     api project(':plugins')
     api project(':opencode')

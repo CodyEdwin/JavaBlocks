@@ -15,7 +15,8 @@ description: Build and edit JavaBlocks games, scenes (.jbs), JB Script gameplay,
   - Networking: `GameServer`, `GameClient`, `ReplicationServer`, `ReplicationClient`, `MatchmakingQueue`, `ZoneStreamService`.
   - Scripting: `JbScript`, `SceneScriptHost` (`spawn`, `spawn_mesh`, `move`, `set_property`, `get_property`, `remove`, `node_exists`).
   - AI/procgen: `AStarPathfinder`, `StateMachine`, `BehaviorTree`, `TerrainGenerator`, `ThermalErosion`, `HydraulicErosion`, `PropScatter`.
-- `editor`: `EditorModel` (undo/redo commands, inspector, console, play mode), `StudioApplication`.
+- `ui`: in-house Scene2D design system — `UiTheme`/`UiPalette` (dark default, light, high-contrast), `UiSkinBuilder`, `UiComponents`, `UiTreeModel`/`UiTreeView`, `UiCollapsibleSection`, `UiStatusBar`, `UiToastHost`/`UiToastQueue`, `UiCommandPalette`/`UiCommandPaletteOverlay`, `UiDialogs`. Generated icons/rounded drawables, no external assets. See `docs/UI_GUIDE.md`.
+- `editor`: `EditorModel` (undo/redo commands, inspector, console, play mode), `StudioApplication` (built on `ui`), `StudioWindow` (screen-fitting window sizing), `StudioLauncher`. Run `./gradlew :client-desktop:uiJourney` under Xvfb for scripted UI verification.
 - `opencode`: `OpenCodeCliClient`, `OpenCodeOptions`, `OpenCodePromptBuilder`, `OpenCodeWorkspace`.
 - `marketplace` / `server`: H2 services + REST API.
 - `assets`: `AssetRegistry`, `AssetPipeline`, `HotReloadService`, `ObjImporter`, `AtlasPacker`, `ProceduralTexture`.

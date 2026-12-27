@@ -10,6 +10,7 @@ Use the `javablocks` skill (`.opencode/skills/javablocks/SKILL.md`) for engine A
 ./gradlew :benchmarks:run --args="--out docs/BENCHMARK_RESULTS.md"
 ./gradlew :client-desktop:run --args="demo --frames 30 --screenshot /tmp/jb-demo.png"
 ./gradlew :client-desktop:run --args="studio"
+xvfb-run -a -s "-screen 0 1440x900x24" env LIBGL_ALWAYS_SOFTWARE=1 ./gradlew :client-desktop:uiJourney   # scripted Studio UI journey
 ./gradlew :server:run                # local REST backend on :8080
 ```
 
@@ -18,7 +19,8 @@ Under Xvfb use `env DISPLAY=:98 LIBGL_ALWAYS_SOFTWARE=1 ...`; desktop apps disab
 ## Architecture in one minute
 
 - `core`: Node/SceneTree + ECS + signals, `.jbs` scene JSON, rendering (`com.javablocks.core.render`), physics (`...physics`), audio, input, networking (`...net`), JB Script (`...script`), AI (`...ai`), procedural generation (`...procgen`).
-- `editor`: `EditorModel` (headless undo/redo/inspector/console/play mode) and `StudioApplication` (LWJGL3 + Scene2D.ui + live renderer + AI window).
+- `ui`: procedural design system (`UiTheme`/`UiPalette` tokens, `UiIconMasks`/`UiRoundedMask`/`UiDrawables`, `UiSkinBuilder`, `UiComponents`, `UiTreeView`, `UiCollapsibleSection`, `UiStatusBar`, `UiToastHost`, `UiCommandPaletteOverlay`, `UiDialogs`); no external image/font assets.
+- `editor`: `EditorModel` (headless undo/redo/inspector/console/play mode), `StudioApplication` (LWJGL3 + Scene2D.ui on the `ui` module + live renderer + AI window), `StudioWindow` (screen-fitting window bounds), `StudioLauncher`.
 - `opencode`: OpenCode CLI client (`opencode run --format json`), NDJSON event parser, session continuation, prompt builder, project scaffold (`opencode.json`, `AGENTS.md`, skill).
 - `marketplace` + `server`: H2 services and REST API.
 - `assets`, `plugins`, `tools`, `benchmarks`, `client-*`.

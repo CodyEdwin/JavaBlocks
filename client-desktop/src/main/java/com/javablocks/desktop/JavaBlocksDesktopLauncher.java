@@ -3,6 +3,7 @@ package com.javablocks.desktop;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Application;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3ApplicationConfiguration;
 import com.javablocks.editor.StudioApplication;
+import com.javablocks.editor.StudioLauncher;
 
 /**
  * Unified desktop entry point.
@@ -26,13 +27,7 @@ public final class JavaBlocksDesktopLauncher {
 
     private static void launchStudio() {
         Lwjgl3ApplicationConfiguration config = new Lwjgl3ApplicationConfiguration();
-        config.setTitle("JavaBlocks Studio");
-        config.setWindowedMode(1440, 900);
-        config.setResizable(true);
-        config.useVsync(true);
-        config.setForegroundFPS(60);
-        config.disableAudio(true);
-        config.setOpenGLEmulation(Lwjgl3ApplicationConfiguration.GLEmulation.GL30, 3, 3);
+        StudioLauncher.configureStudioWindow(config);
         new Lwjgl3Application(new StudioApplication(), config);
     }
 

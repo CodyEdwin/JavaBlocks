@@ -1,0 +1,8 @@
+dependencies {
+    api project(':core')
+
+    testImplementation libs.junit.jupiter
+    testRuntimeOnly libs.junit.launcher
+    // Pure-Java Pixmap pixel assertions need the gdx native buffer implementation.
+    testRuntimeOnly "com.badlogicgames.gdx:gdx-platform:${libs.versions.gdx.get()}:natives-desktop"
+}

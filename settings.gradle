@@ -5,6 +5,7 @@ include(
     'assets',
     'plugins',
     'opencode',
+    'ui',
     'marketplace',
     'server',
     'editor',

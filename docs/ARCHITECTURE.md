@@ -29,7 +29,7 @@
                          └────────────────┘
 ```
 
-`core` is the hub. `assets`, `plugins` and `opencode` extend it; `editor` composes those three; `marketplace` owns domain and persistence, and `server` exposes it over HTTP. `tools` wires every layer for the `jb` CLI. Client modules are intentionally thin: desktop launches real applications, while Android/iOS/HTML contain pure-Java platform logic and metadata because their external SDKs are not available in this build environment.
+`core` is the hub. `assets`, `plugins`, `opencode` and `ui` extend it; `editor` composes assets/plugins/opencode plus the `ui` design system; `marketplace` owns domain and persistence, and `server` exposes it over HTTP. `tools` wires every layer for the `jb` CLI. Client modules are intentionally thin: desktop launches real applications, while Android/iOS/HTML contain pure-Java platform logic and metadata because their external SDKs are not available in this build environment.
 
 ## 2. Core runtime
 
@@ -216,7 +216,53 @@ OpenCodeClient (interface) ──► OpenCodeCliClient
 
 No API keys are stored. The first call starts a session; the returned `sessionID` is passed via `--session` on follow-ups so the AI retains project context. `OpenCodeWorkspace.scaffold` installs `opencode.json`, `AGENTS.md` and the `javablocks` skill into new projects.
 
-## 11. Key design decisions
+## 12. UI design system (`ui`)
+
+```
+UiTheme (name, dark flag, metrics, typography scales)
+  └─ UiPalette (semantic colour roles: canvas/background/surface/…/accentOnSurface/status colours)
+UiIconMasks (32 anti-aliased icons on a 24-grid)      UiRoundedMask (rounded / outline alpha masks)
+        │                                                      │
+        └──────────────► UiDrawables (nine-patch panels, checkboxes, icon textures, 1×1 white) ◄─┘
+                                  │
+                         UiSkinBuilder.build(UiTheme)
+                                  │  Label/Button/TextField/CheckBox/ScrollPane/Window/Tooltip/List/Select/Slider styles
+                                  ▼
+   ┌───────────────────────────────────────────────────────────────────────────────────────┐
+   │ UiComponents factories    UiTreeModel + UiTreeView    UiCollapsibleSection             │
+   │ UiStatusBar               UiToastQueue + UiToastHost  UiCommandPalette + Overlay       │
+   │ UiDialogs (modal/floating windows)                                                     │
+   └───────────────────────────────────────────────────────────────────────────────────────┘
+                                  │
+                         StudioApplication (editor)
+```
+
+- **Tokens first:** `UiTheme` exposes a palette, 4 px spacing scale, radii, control heights and font
+  scales. `UiTheme.contrast()` implements WCAG relative luminance; `contrastFailures()` verifies the
+  key foreground/background pairs and all three presets pass (see [UI_GUIDE.md](UI_GUIDE.md)).
+- **No external UI assets:** icons and rounded nine-patches are rasterised from pure-Java masks into
+  `Texture`s registered on the `Skin`; the bundled LibGDX bitmap font is scaled into caption/body/
+  heading/title instances. Disposing the `Skin` releases every generated texture and font.
+- **Models are GL-free:** `UiTreeModel`, `UiToastQueue`, `UiCommandPalette`, `UiTheme`,
+  `UiIconMasks` and `UiRoundedMask` contain no GL calls and are covered by JUnit tests. Scene2D
+  widgets (`UiTreeView`, `UiCollapsibleSection`, `UiStatusBar`, `UiToastHost`,
+  `UiCommandPaletteOverlay`, `UiDialogs`) are verified by the scripted Studio UI journey.
+- **Studio layout (`StudioApplication`):** a fill-parent root table holds a rounded toolbar, a main
+  row (scene panel → live 3D viewport with overlay cells → collapsible inspector), a coloured console
+  panel and a status bar. Toasts, the command palette overlay, dialogs and the floating AI window
+  are stage-level actors above the root. Dark mode is the default; switching themes disposes the
+  stage/skin, rebuilds from the new `UiTheme`, re-applies tree expansion/selection and preserves the
+  edited `EditorModel`.
+- **Window fitting (`StudioWindow`):** launchers query AWT's usable desktop bounds, reserve 32×72 px
+  for window chrome/taskbars, clamp to the screen and centre the window. The console height is
+  relative to window height so the UI remains usable on 1600×900, 1366×768 and 1280×720 displays.
+- **Input:** Studio's stage-root listener maps shortcuts (`Ctrl+K/S/N/Z/Y/I`, `F1`, `Delete`) to the
+  same action methods used by toolbar buttons, command palette entries and the Xbox controller.
+  The UI journey injects real Scene2D touch/key events through the `Stage` to verify selection,
+  chevrons, palette typing/Enter, chips/Apply, theme switching, console input, playback, AI window
+  and shortcuts.
+
+## 13. Key design decisions
 
 | Decision | Rationale |
 |---|---|

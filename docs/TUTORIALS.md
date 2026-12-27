@@ -2,14 +2,16 @@
 
 ## 1. Your first scene in Studio
 
-1. Start Studio: `./gradlew :client-desktop:run --args="studio"`.
+1. Start Studio: `./gradlew :client-desktop:run --args="studio"`. The window picks a size that fits your screen automatically (Studio Dark is the default theme; use the sun/moon button in the toolbar to switch to light mode).
 2. Studio opens a starter showcase scene (floor, gold orb, pedestal, neon pillar, glass bubble, cones, orbiters).
-3. Orbit the live viewport with **right-drag**; zoom with the **scroll wheel**.
-4. Click any node in **Scene Tree** (for example `GoldOrb`). The **Inspector** shows its name, position, rotation Y, scale and material.
-5. Try changing `Position Y` from `2` to `2.8` and `Material` from `gold` to `neon_magenta`, then click **Apply Changes**. Each field edit is an undoable command.
-6. Press `Ctrl+Z`-style toolbar **Undo** / **Redo** (buttons) to step through the history.
-7. Click **+ Cube** to add a new cube near the center; **Delete** removes the selected child node (the scene root cannot be deleted).
-8. In the console at the bottom type `stats` and press Enter, or `save /tmp/my-first-scene.jbs`.
+3. Orbit the live viewport with **right-drag**; zoom with the **scroll wheel**; click **Reset View** in the viewport overlay to restore the camera.
+4. Click any node in the **Scene** tree (for example `GoldOrb`), or use the search box (`Search nodes...`) and the **Up/Down/Left/Right** keys with **Enter** to navigate. Chevrons expand or collapse branches.
+5. The **Inspector** shows a selection card plus collapsible `Node`, `Transform`, `Appearance` and `Details` cards. Adjust **Position Y** from `2` to `2.8` in the `Transform` row and click the **Brushed Steel** or **Neon Magenta** material chip (or type a custom name in `Material name`), then click **Apply Changes**. Each edit becomes an undoable command and shows a confirmation toast. Expand `Node` to rename the node or toggle visibility.
+6. Use the toolbar **Undo** / **Redo** buttons or `Ctrl+Z` / `Ctrl+Y` to step through history.
+7. Click **Cube** or **Sphere** below the tree to add a primitive; the red trash button (or `Delete`) removes the selected child node (the scene root cannot be deleted).
+8. Press `Ctrl+K` (or the toolbar search icon) to open the **command palette** and run any Studio action by typing, e.g. `add cube`, `toggle light`, `play`, `save`.
+9. In the console at the bottom type `stats` and press Enter, or `save /tmp/my-first-scene.jbs`. Use the `Filter output...` field to search the log, `Clear` to empty it, and `Up`/`Down` in the input for command history.
+10. Press `F1` at any time for the keyboard/controller shortcut sheet. The status bar shows the latest action, scene stats, FPS and controller connection. A full component/theming reference is in [UI_GUIDE.md](UI_GUIDE.md).
 
 ## 2. Console commands and JB Script
 

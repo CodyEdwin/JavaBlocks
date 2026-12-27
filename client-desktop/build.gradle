@@ -18,3 +18,17 @@ dependencies {
     testImplementation libs.junit.jupiter
     testRuntimeOnly libs.junit.launcher
 }
+
+// Scripted end-to-end UI journey for Studio (needs a display; use xvfb-run in CI/headless shells).
+tasks.register('uiJourney', JavaExec) {
+    group = 'verification'
+    description = 'Drives Studio through its real input pipeline and captures UI journey screenshots.'
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.javablocks.desktop.StudioUiJourney'
+    workingDir = layout.buildDirectory.dir('ui-journey').get().asFile
+    systemProperty 'javablocks.ui.journey.out', layout.buildDirectory.dir('ui-journey').get().asFile.absolutePath
+    // The journey exercises the real screen-fitting window logic, so AWT must not run headless.
+    systemProperty 'java.awt.headless', 'false'
+    doFirst { workingDir.mkdirs() }
+}
