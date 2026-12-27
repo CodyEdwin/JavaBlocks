@@ -59,6 +59,24 @@ print("fib(10) =", fib(10))  # 55
 
 If `Play` shows `[ERROR] Script error on …` in the console, the edit scene is still safe — fix the script and press Play again. Infinite loops are stopped by the step budget.
 
+## 2b. Play with an Xbox One controller
+
+Connect your Xbox One controller by USB or pair it over Bluetooth, then start the demo (`./gradlew :client-desktop:run --args="demo"`) or Studio (`./gradlew :client-desktop:run --args="studio"`). The demo HUD changes from `Xbox One: none - plug in an Xbox One controller` to `connected - <your controller name>`; Studio logs `Controller connected: ...` in the console and adds `PAD` to the FPS readout.
+
+| Control | Neon Plaza demo | JavaBlocks Studio |
+|---|---|---|
+| Right stick | Orbit camera | Orbit the 3D preview |
+| LT / RT | Zoom out / in | Zoom out / in |
+| A | Toggle auto-orbit | Play / resume play mode |
+| X | Reset camera and auto-orbit | — |
+| Y | — | Pause / resume play mode |
+| B | — | Stop play mode |
+| View / Back | — | Undo edit |
+| Xbox Guide | — | Redo edit |
+| Menu / Start | Exit demo | — |
+
+Unplugging the controller clears held buttons/axes so the camera never sticks. If another controller is connected it takes over automatically. Full layout, custom mapping and rumble notes: [CONTROLLER_SUPPORT.md](CONTROLLER_SUPPORT.md).
+
 ## 3. Make a new project and ask AI to build it
 
 ```bash

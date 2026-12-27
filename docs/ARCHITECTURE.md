@@ -181,7 +181,24 @@ H2 tables: `users`, `sessions`, `wallets`, `wallet_transactions`, `listings`, `p
 - Cloud saves encrypt with AES-256-GCM using a 12-byte random IV per write and a SHA-256-derived key from the server secret. Raw H2 rows never contain plaintext.
 - REST errors map domain codes: VALIDATION 400, UNAUTHORIZED 401, INSUFFICIENT_FUNDS 402, FORBIDDEN 403, NOT_FOUND 404, CONFLICT 409.
 
-## 10. OpenCode AI integration
+## 10. Controller / Xbox One input
+
+```
+Xbox One pad (USB/Bluetooth) → GLFW gamepad API
+   → Lwjgl3GamepadBackend (button map, trigger [-1,1]→[0,1], L2/R2 synthesis)
+   → ControllerManager (4 slots, hot-plug, replacement, active slot, signals, rumble dispatch)
+   → InputManager (syncGamepadAxis + edge-detected gamepad buttons)
+   → InputMap actions (Move/Look/Jump/Interact/ZoomIn/ZoomOut/EditorPlay/…)
+   → JavaBlocksDemo / StudioApplication
+```
+
+- `Gamepad` defines the SDL/Xbox standard button (0–16) and axis (0–5) codes. `GamepadState` is a reusable per-slot snapshot; `GamepadBackend` is the polling contract.
+- `ControllerManager.poll(input)` runs every frame before `input.update()`. It emits `controllerConnected`, `controllerDisconnected` and `activeControllerChanged`, feeds one active controller into `InputManager`, clears stale state on disconnect, and exposes `rumble(low, high, ms)` and `updateMappings(sdlMapping)`.
+- `Lwjgl3GamepadBackend` lives in `editor` and uses `glfwJoystickIsGamepad`/`glfwGetGamepadState`, so GLFW's built-in Xbox mappings apply. GLFW 3.3 has no vibration API: `supportsRumble()` is false and rumble is a no-op hook.
+- Default map additions: `ZoomIn` (RT axis / `=`), `ZoomOut` (LT axis / `-`). Studio adds `EditorPlay` (A), `EditorPause` (Y), `EditorStop` (B), `EditorUndo` (View), `EditorRedo` (Guide).
+- See [CONTROLLER_SUPPORT.md](CONTROLLER_SUPPORT.md) for the full Xbox One table and smoke/test evidence.
+
+## 11. OpenCode AI integration
 
 ```
 Studio AI panel / jb ai

@@ -27,6 +27,10 @@ public final class Gamepad {
     public static final int BUTTON_DPAD_DOWN = 11;
     public static final int BUTTON_DPAD_LEFT = 12;
     public static final int BUTTON_DPAD_RIGHT = 13;
+    public static final int BUTTON_GUIDE = 14;
+    public static final int BUTTON_LEFT_STICK = 15;
+    public static final int BUTTON_RIGHT_STICK = 16;
+    public static final int BUTTON_COUNT = 17;
 
     private Gamepad() {
     }

@@ -31,6 +31,11 @@ cd JavaBlocks
 # Run JavaBlocks Studio (live 3D viewport, scene tree, inspector, console, play mode, AI panel)
 ./gradlew :client-desktop:run --args="studio"
 
+# Xbox One controller (USB or Bluetooth) works in both apps:
+#   Demo:   right stick orbit, LT/RT zoom, A auto-orbit, X reset view, Menu exit
+#   Studio: right stick orbit, LT/RT zoom, A play/resume, Y pause, B stop, View undo, Guide redo
+# Full mapping and architecture: docs/CONTROLLER_SUPPORT.md
+
 # Automated demo smoke run with screenshot (works under Xvfb too)
 ./gradlew :client-desktop:run --args="demo --frames 40 --screenshot /tmp/javablocks-demo.png"
 
@@ -64,13 +69,13 @@ The OpenCode integration uses the **locally installed, already-authenticated `op
 
 | Module | Purpose |
 |---|---|
-| `core` | Node/SceneTree + ECS, typed signals, scene JSON, profiler; forward+ PBR rendering (HDR16F when GL30 is available, PCF shadows, bloom, ACES, FXAA, culling, LOD, sprite batching); Box2D 2D + pure-Java 3D physics; audio mixer/spatial/adaptive music/voice processing; input/action maps/remapping/accessibility; pure-Java TCP multiplayer (delta snapshots, prediction/reconciliation, RPC, chat, anti-cheat, matchmaking, zone streaming); JB Script interpreter; A*, FSM, behavior trees; terrain/noise/erosion/scatter |
+| `core` | Node/SceneTree + ECS, typed signals, scene JSON, profiler; forward+ PBR rendering (HDR16F when GL30 is available, PCF shadows, bloom, ACES, FXAA, culling, LOD, sprite batching); Box2D 2D + pure-Java 3D physics; audio mixer/spatial/adaptive music/voice processing; input/action maps/remapping/accessibility + hot-plug `ControllerManager`; pure-Java TCP multiplayer (delta snapshots, prediction/reconciliation, RPC, chat, anti-cheat, matchmaking, zone streaming); JB Script interpreter; A*, FSM, behavior trees; terrain/noise/erosion/scatter |
 | `assets` | OBJ importer, PNG/JPEG metadata, pure-Java PNG encoder, procedural textures, atlas packer, versioned `AssetRegistry` with SHA-256 checksums/dependency graph/rollback, `AssetPipeline`, `HotReloadService` |
 | `plugins` | Permissioned plugin sandbox, namespaced commands/panels/events, rollback on failure, `ServiceLoader` discovery and a sample tutorial plugin |
 | `opencode` | OpenCode CLI client (`opencode run --format json`), NDJSON event parser, session continuation, prompt builder, project scaffolding (`opencode.json`, `AGENTS.md`, skill) |
 | `marketplace` | H2 persistence, PBKDF2 auth/sessions/roles, JavaBucks wallet/ledger with 70/30 revenue split, catalog/search/recommendations, buyer ratings, moderation queue + text policy + duplicate fingerprinting, friends/messages/parties, AES-GCM cloud saves, analytics summaries |
 | `server` | JDK HttpServer REST API over the marketplace services, demo seed data, runnable backend |
-| `editor` | Undoable `EditorModel` (hierarchy, inspector, console, isolated play sessions, profiler), LWJGL3 Scene2D.ui **Studio** application with live 3D preview and AI panel |
+| `editor` | Undoable `EditorModel` (hierarchy, inspector, console, isolated play sessions, profiler), LWJGL3 Scene2D.ui **Studio** application with live 3D preview and AI panel, and `Lwjgl3GamepadBackend` (GLFW Xbox standard gamepad mapping) |
 | `client-desktop` | Runnable desktop launcher: Studio and the interactive Neon Plaza PBR demo |
 | `client-android`, `client-ios`, `client-html` | Pure-Java platform adapters (touch controls, Game Center/haptic hooks, WebSocket URL derivation) and honest export profiles for unavailable SDK toolchains |
 | `tools` | `jb` CLI: project scaffolding, scene validation, AI prompts, export staging, plugin listing |
@@ -96,7 +101,7 @@ Dependency graph and internals: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - quality tiers (`LOW`/`MEDIUM`/`HIGH`/`ULTRA`), hardware recommendation and adaptive hysteresis governor;
 - batched 2D overlay queue for HUD/2D modes.
 
-The **Neon Plaza** demo exercises this live. The bundled screenshot was rendered by the software OpenGL driver under Xvfb (13 FPS in llvmpipe; a real GPU runs dramatically faster). HDR, PCF shadows, bloom and ACES were verified in that run (`hdrFramebuffer=true`, `shadowPass=true`, `bloomPass=true`).
+The **Neon Plaza** demo exercises this live. On the build machine's AMD Radeon R9 M360 (`radeonsi`, OpenGL 4.6 Core) it holds **60 FPS at the vsync cap with HIGH quality** at 1280×720 — HDR RGBA16F, 12 shadow casters, bloom, ACES and FXAA all enabled. Headless CI smoke runs that force `LIBGL_ALWAYS_SOFTWARE=1` use CPU llvmpipe instead and are much slower (~7–13 FPS); never set that flag for interactive play. The bundled demo screenshot was captured with the Xbox Wireless Controller connected and hardware GL when available.
 
 ### Engine foundations
 
@@ -126,6 +131,7 @@ Scenes serialize to `.jbs` JSON with node type/name, transforms, groups, process
 - **3D:** `PhysicsWorld3D` provides boxes/spheres, sweep-and-prune broadphase, impulse/friction/restitution, stacking/sleep, raycasts, and buoyancy/drag with configurable gravity and wave surfaces.
 - **Audio:** `AudioMixer` bus hierarchy, `SpatialAudioCalculator` (linear/inverse/logarithmic rolloff, pan, Doppler), `AdaptiveMusic` state crossfades, `VoiceProcessor` noise gate/AGC/limiter, and `LibGdxAudioEngine` for actual playback.
 - **Input:** `InputManager` action maps for keyboard/mouse/gamepad/virtual joystick, edge detection, toggle actions, `InputRemapper` (swap/overwrite), `AccessibilitySettings` (colour-blind transforms, inversion, high contrast, UI/text scaling, reduce motion).
+- **Xbox One controller:** `ControllerManager` polls up to four slots through a `GamepadBackend`, detects hot-plug/device replacement, emits connect/disconnect/active signals, feeds buttons (edge-detected) and axes into `InputManager`, and dispatches rumble requests. `Lwjgl3GamepadBackend` uses GLFW's standard gamepad layout (A/B/X/Y, View, Menu, Guide, bumpers, sticks, D-pad, triggers normalized to 0..1 with synthesized L2/R2 buttons). Demo and Studio controls, full mapping and extension notes: [docs/CONTROLLER_SUPPORT.md](docs/CONTROLLER_SUPPORT.md).
 
 ### Multiplayer
 
@@ -196,6 +202,7 @@ Run `./gradlew :server:run`, then log in with demo users `admin`, `creator`, `pl
 - [Phased build guide (phases 1–5, code examples)](docs/PHASES.md)
 - [Tutorials for beginners](docs/TUTORIALS.md)
 - [OpenCode AI integration](docs/OPENCODE_INTEGRATION.md)
+- [Xbox One controller support](docs/CONTROLLER_SUPPORT.md)
 - [Verification record](docs/VERIFICATION.md)
 - [Benchmark results](docs/BENCHMARK_RESULTS.md)
 - [Limitations and honest non-goals](docs/LIMITATIONS.md)

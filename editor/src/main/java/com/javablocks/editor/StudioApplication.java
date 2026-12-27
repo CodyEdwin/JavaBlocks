@@ -34,6 +34,11 @@ import com.badlogic.gdx.scenes.scene2d.utils.TextureRegionDrawable;
 import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.ScreenViewport;
+import com.javablocks.core.input.ControllerManager;
+import com.javablocks.core.input.Gamepad;
+import com.javablocks.core.input.InputBinding;
+import com.javablocks.core.input.InputManager;
+import com.javablocks.core.input.InputMap;
 import com.javablocks.core.node.Node;
 import com.javablocks.core.render.LibGdxSceneRenderer;
 import com.javablocks.core.render.LightingEnvironment;
@@ -42,6 +47,7 @@ import com.javablocks.core.render.PbrMaterial;
 import com.javablocks.core.render.QualitySettings;
 import com.javablocks.core.render.QualityTier;
 import com.javablocks.core.scene.NodeRegistry;
+import com.javablocks.editor.input.Lwjgl3GamepadBackend;
 import com.javablocks.opencode.OpenCodeCliClient;
 import com.javablocks.opencode.OpenCodeClient;
 import com.javablocks.opencode.OpenCodeOptions;
@@ -85,6 +91,8 @@ public class StudioApplication extends ApplicationAdapter {
     protected TextButton aiSendButton;
     protected volatile boolean aiBusy;
     protected boolean aiWindowPositioned;
+    protected ControllerManager controllers;
+    protected InputManager controllerInput;
 
     protected PerspectiveCamera camera;
     protected LibGdxSceneRenderer renderer;
@@ -128,6 +136,7 @@ public class StudioApplication extends ApplicationAdapter {
         buildUi();
         Gdx.input.setInputProcessor(stage);
         initRenderer();
+        initControllerInput();
         studioMaxFrames = Integer.getInteger("javablocks.studio.maxFrames", 0);
         studioScreenshotPath = System.getProperty("javablocks.studio.screenshot");
         lastUiRevision = Long.MIN_VALUE;
@@ -136,6 +145,83 @@ public class StudioApplication extends ApplicationAdapter {
         syncUi();
         statusLabel.setText("Ready - right-drag viewport to orbit, scroll to zoom");
         model.console().info("JavaBlocks Studio ready. Right-drag the viewport to orbit; scroll to zoom.");
+        model.console().info("Xbox One controller ready: right stick orbit, LT/RT zoom, A play/resume, Y pause, B stop, View undo, Guide redo.");
+    }
+
+    /** Builds the controller action map: default Xbox bindings plus Studio play/pause/stop/undo/redo. */
+    protected static InputMap studioInputMap() {
+        InputMap map = InputMap.defaultMap();
+        map.action("EditorPlay").addBinding(InputBinding.gamepadButton(Gamepad.BUTTON_A));
+        map.action("EditorPause").addBinding(InputBinding.gamepadButton(Gamepad.BUTTON_Y));
+        map.action("EditorStop").addBinding(InputBinding.gamepadButton(Gamepad.BUTTON_B));
+        map.action("EditorUndo").addBinding(InputBinding.gamepadButton(Gamepad.BUTTON_BACK));
+        map.action("EditorRedo").addBinding(InputBinding.gamepadButton(Gamepad.BUTTON_GUIDE));
+        return map;
+    }
+
+    protected void initControllerInput() {
+        controllerInput = new InputManager(studioInputMap());
+        controllers = new ControllerManager(new Lwjgl3GamepadBackend());
+        controllers.controllerConnected.connect(device -> {
+            if (model != null) model.console().info("Controller connected: " + device.displayName() + " (slot " + device.slot() + ")");
+            if (statusLabel != null) statusLabel.setText("Controller connected: " + device.displayName());
+        });
+        controllers.controllerDisconnected.connect(device -> {
+            if (model != null) model.console().info("Controller disconnected: " + device.displayName());
+            if (statusLabel != null) statusLabel.setText("Controller disconnected");
+        });
+    }
+
+    /** Polls the active controller: camera orbit/zoom plus play/pause/stop/undo/redo buttons. */
+    protected void handleController(float delta) {
+        if (controllers == null || controllerInput == null) return;
+        controllers.poll(controllerInput);
+        controllerInput.update();
+        if (!controllers.isConnected()) return;
+        float lookX = controllerInput.getActionStrength("LookRight") - controllerInput.getActionStrength("LookLeft");
+        float lookY = controllerInput.getActionStrength("LookUp") - controllerInput.getActionStrength("LookDown");
+        float zoom = controllerInput.getActionStrength("ZoomIn") - controllerInput.getActionStrength("ZoomOut");
+        if (Math.abs(lookX) > 0.001f || Math.abs(lookY) > 0.001f) {
+            orbitYaw -= lookX * delta * 120f;
+            orbitElevation = MathUtils.clamp(orbitElevation + lookY * delta * 80f, -8f, 82f);
+        }
+        if (Math.abs(zoom) > 0.001f) orbitDistance = MathUtils.clamp(orbitDistance - zoom * delta * 9f, 4f, 36f);
+
+        EditorModel.Mode mode = model.mode();
+        if (controllerInput.isActionJustPressed("EditorPlay")) {
+            if (mode == EditorModel.Mode.EDIT) {
+                if (model.play()) {
+                    statusLabel.setText("Playing an isolated copy of the scene (controller A)");
+                    controllers.rumble(0.35f, 0.6f, 120);
+                }
+            } else if (mode == EditorModel.Mode.PAUSED) {
+                model.togglePause();
+                statusLabel.setText("Play mode resumed (controller A)");
+                controllers.rumble(0.2f, 0.35f, 80);
+            }
+        }
+        if (mode != EditorModel.Mode.EDIT && controllerInput.isActionJustPressed("EditorPause")) {
+            model.togglePause();
+            statusLabel.setText(model.mode() == EditorModel.Mode.PAUSED ? "Play mode paused (controller Y)" : "Play mode resumed (controller Y)");
+            controllers.rumble(0.2f, 0.35f, 80);
+        }
+        if (mode != EditorModel.Mode.EDIT && controllerInput.isActionJustPressed("EditorStop")) {
+            model.stopPlay();
+            statusLabel.setText("Stopped play mode (controller B)");
+            controllers.rumble(0.25f, 0.45f, 100);
+        }
+        if (mode == EditorModel.Mode.EDIT && controllerInput.isActionJustPressed("EditorUndo")) {
+            if (model.undo()) {
+                statusLabel.setText("Undo (controller View)");
+                controllers.rumble(0.15f, 0.25f, 60);
+            }
+        }
+        if (mode == EditorModel.Mode.EDIT && controllerInput.isActionJustPressed("EditorRedo")) {
+            if (model.redo()) {
+                statusLabel.setText("Redo (controller Guide)");
+                controllers.rumble(0.15f, 0.25f, 60);
+            }
+        }
     }
 
     protected void configureModel(EditorModel configured) {
@@ -659,6 +745,7 @@ public class StudioApplication extends ApplicationAdapter {
         float delta = Math.min(Gdx.graphics.getDeltaTime(), 0.1f);
         if (model == null) return;
         if (model.mode() == EditorModel.Mode.PLAY) model.stepPlay(delta);
+        handleController(delta);
         syncUi();
         updateCamera(delta);
 
@@ -737,7 +824,13 @@ public class StudioApplication extends ApplicationAdapter {
                 + "\nECS entities " + stats.entities() + " | Undo " + model.history().undoDepth() + " | Redo " + model.history().redoDepth()
                 + (renderer != null ? "\n" + renderer.stats().renderedMeshes() + " drawn / " + renderer.stats().culledMeshes() + " culled | "
                 + (renderer.stats().hdrFramebuffer() ? "HDR16F" : "LDR") + " | shadows " + renderer.stats().shadowCasters() : ""));
-        fpsLabel.setText("FPS " + Gdx.graphics.getFramesPerSecond());
+        String pad = controllers != null && controllers.isConnected() ? " | PAD: " + shortDeviceName(controllers.activeDevice().name()) : "";
+        fpsLabel.setText("FPS " + Gdx.graphics.getFramesPerSecond() + pad);
+    }
+
+    private static String shortDeviceName(String name) {
+        if (name == null || name.isBlank()) return "Gamepad";
+        return name.length() > 18 ? name.substring(0, 18) + "..." : name;
     }
 
     private void rebuildSceneTree() {
@@ -794,6 +887,7 @@ public class StudioApplication extends ApplicationAdapter {
 
     @Override
     public void dispose() {
+        if (controllers != null) controllers.close();
         if (aiExecutor != null) aiExecutor.shutdownNow();
         if (renderer != null) renderer.dispose();
         if (stage != null) stage.dispose();

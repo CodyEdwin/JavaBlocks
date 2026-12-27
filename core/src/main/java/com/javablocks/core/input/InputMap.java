@@ -44,6 +44,11 @@ public final class InputMap {
                 .addBinding(InputBinding.gamepadAxis(Gamepad.AXIS_RIGHT_TRIGGER, 1f));
         map.action("Pause").addBinding(InputBinding.key(Input.Keys.ESCAPE))
                 .addBinding(InputBinding.gamepadButton(Gamepad.BUTTON_START));
+        // Analog triggers are normalized to 0..1 by backends; action deadzone adds a small press threshold.
+        map.action("ZoomIn").addBinding(InputBinding.key(Input.Keys.EQUALS))
+                .addBinding(InputBinding.gamepadAxis(Gamepad.AXIS_RIGHT_TRIGGER, 1f));
+        map.action("ZoomOut").addBinding(InputBinding.key(Input.Keys.MINUS))
+                .addBinding(InputBinding.gamepadAxis(Gamepad.AXIS_LEFT_TRIGGER, 1f));
         return map;
     }
 

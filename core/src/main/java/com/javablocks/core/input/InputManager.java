@@ -95,13 +95,24 @@ public final class InputManager {
         rawEvent.emit(new InputEvent(InputDevice.GAMEPAD_AXIS, axisCode, clamped, Math.abs(clamped) > 0.01f));
     }
 
+    /**
+     * Polling-friendly axis update used by {@link ControllerManager}: stores the value every frame but
+     * only emits a raw event when the quantized value actually changed.
+     */
+    public void syncGamepadAxis(int axisCode, float value) {
+        float clamped = Math.max(-1f, Math.min(1f, value));
+        Float previous = axes.get(axisCode);
+        if (previous == null || Math.abs(previous - clamped) > 1.0e-4f) {
+            activeDevice = InputDevice.GAMEPAD_AXIS;
+            axes.put(axisCode, clamped);
+            rawEvent.emit(new InputEvent(InputDevice.GAMEPAD_AXIS, axisCode, clamped, Math.abs(clamped) > 0.01f));
+        }
+    }
+
+    /** Clears all gamepad buttons and axes, for example when a controller disconnects. */
     public void clearGamepad() {
         gamepadButtonsDown.clear();
-        axes.remove(Gamepad.AXIS_LEFT_X);
-        axes.remove(Gamepad.AXIS_LEFT_Y);
-        axes.remove(Gamepad.AXIS_RIGHT_X);
-        axes.remove(Gamepad.AXIS_RIGHT_Y);
-        axes.remove(Gamepad.AXIS_RIGHT_TRIGGER);
+        axes.clear();
     }
 
     /**

@@ -12,6 +12,9 @@ import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.utils.Array;
+import com.javablocks.core.input.ControllerManager;
+import com.javablocks.core.input.InputManager;
+import com.javablocks.core.input.InputMap;
 import com.javablocks.core.node.Node;
 import com.javablocks.core.node.SceneTree;
 import com.javablocks.core.render.LibGdxSceneRenderer;
@@ -21,11 +24,13 @@ import com.javablocks.core.render.MaterialLibrary;
 import com.javablocks.core.render.PbrMaterial;
 import com.javablocks.core.render.QualitySettings;
 import com.javablocks.core.render.QualityTier;
+import com.javablocks.editor.input.Lwjgl3GamepadBackend;
 
 /**
  * Runnable JavaBlocks showcase: a live forward+ PBR scene with HDR/bloom/ACES, PCF shadows, local
- * colored lights, glass/emissive/metallic materials and animated orbiters. Use arrow keys to orbit,
- * +/- to zoom, Space to toggle auto-orbit and Esc to exit. Supports automated smoke runs through
+ * colored lights, glass/emissive/metallic materials and animated orbiters. Keyboard: arrows orbit,
+ * +/- zoom, Space auto-orbit, Esc exit. Xbox One controller: right stick orbit, LT/RT zoom,
+ * A auto-orbit toggle, X reset camera, Menu/Start exit. Supports automated smoke runs through
  * {@code --frames N --screenshot path}.
  */
 public final class JavaBlocksDemo extends ApplicationAdapter {
@@ -42,6 +47,9 @@ public final class JavaBlocksDemo extends ApplicationAdapter {
     private PerspectiveCamera camera;
     private SpriteBatch hudBatch;
     private BitmapFont hudFont;
+    private ControllerManager controllers;
+    private InputManager gamepadInput;
+    private String controllerStatus = "none - plug in an Xbox One controller (USB or Bluetooth)";
 
     private float elapsed;
     private float yaw = 32f;
@@ -76,7 +84,26 @@ public final class JavaBlocksDemo extends ApplicationAdapter {
         hudBatch = new SpriteBatch();
         hudFont = new BitmapFont();
         hudFont.getData().setScale(1.05f);
+
+        gamepadInput = new InputManager(InputMap.defaultMap());
+        controllers = new ControllerManager(new Lwjgl3GamepadBackend());
+        controllers.controllerConnected.connect(device -> {
+            controllerStatus = "connected - " + device.displayName();
+            System.out.println("JavaBlocks demo controller connected: " + device.displayName() + " (slot " + device.slot()
+                    + (device.guid().isBlank() ? "" : ", guid " + device.guid()) + ")");
+        });
+        controllers.controllerDisconnected.connect(device -> {
+            controllerStatus = "none - " + device.displayName() + " disconnected";
+            System.out.println("JavaBlocks demo controller disconnected: " + device.displayName());
+        });
         updateCamera();
+    }
+
+    private void resetCamera() {
+        yaw = 32f;
+        elevation = 23f;
+        distance = 14f;
+        autoOrbit = true;
     }
 
     private void buildMaterials() {
@@ -188,6 +215,28 @@ public final class JavaBlocksDemo extends ApplicationAdapter {
         if (Gdx.input.isKeyPressed(Input.Keys.MINUS)) distance = MathUtils.clamp(distance + delta * 8f, 6f, 32f);
         if (Gdx.input.isKeyJustPressed(Input.Keys.SPACE)) autoOrbit = !autoOrbit;
         if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) Gdx.app.exit();
+
+        // Xbox One controller through the shared InputManager action layer.
+        controllers.poll(gamepadInput);
+        gamepadInput.update();
+        float padYaw = gamepadInput.getActionStrength("LookRight") - gamepadInput.getActionStrength("LookLeft");
+        float padElevation = gamepadInput.getActionStrength("LookUp") - gamepadInput.getActionStrength("LookDown");
+        float padZoom = gamepadInput.getActionStrength("ZoomIn") - gamepadInput.getActionStrength("ZoomOut");
+        if (Math.abs(padYaw) > 0.001f || Math.abs(padElevation) > 0.001f) {
+            yaw += padYaw * delta * 115f;
+            elevation = MathUtils.clamp(elevation + padElevation * delta * 75f, 6f, 75f);
+            autoOrbit = false;
+        }
+        if (Math.abs(padZoom) > 0.001f) distance = MathUtils.clamp(distance - padZoom * delta * 9f, 6f, 32f);
+        if (gamepadInput.isActionJustPressed("Jump")) {
+            autoOrbit = !autoOrbit;
+            controllers.rumble(0.35f, 0.65f, 120);
+        }
+        if (gamepadInput.isActionJustPressed("Interact")) {
+            resetCamera();
+            controllers.rumble(0.25f, 0.45f, 90);
+        }
+        if (gamepadInput.isActionJustPressed("Pause")) Gdx.app.exit();
         if (autoOrbit) yaw += delta * 7.5f;
 
         goldOrb.setPosition(0f, 2.25f + MathUtils.sin(elapsed * 1.6f) * 0.22f, 0f);
@@ -215,13 +264,20 @@ public final class JavaBlocksDemo extends ApplicationAdapter {
                 Gdx.graphics.getFramesPerSecond(), renderer.stats().renderedMeshes(), renderer.stats().culledMeshes(),
                 renderer.stats().shadowCasters(), renderer.stats().hdrFramebuffer() ? "RGBA16F HDR" : "RGBA8",
                 renderer.stats().quality());
-        hudFont.draw(hudBatch, stats, 22f, 52f);
+        hudFont.draw(hudBatch, stats, 22f, 76f);
         hudFont.setColor(0.65f, 0.72f, 0.85f, 1f);
-        hudFont.draw(hudBatch, "Arrows: orbit   +/-: zoom   Space: auto-orbit (" + (autoOrbit ? "on" : "off") + ")   Esc: exit", 22f, 28f);
+        hudFont.draw(hudBatch, "Keyboard: Arrows orbit   +/- zoom   Space auto-orbit (" + (autoOrbit ? "on" : "off") + ")   Esc exit", 22f, 54f);
+        hudFont.setColor(0.55f, 0.9f, 0.72f, 1f);
+        hudFont.draw(hudBatch, "Xbox One: " + controllerStatus + "  |  Right stick orbit, LT/RT zoom, A auto-orbit, X reset, Menu exit", 22f, 32f);
         hudBatch.end();
 
         if (maxFrames > 0 && frameCount == Math.min(20, Math.max(1, maxFrames))) {
+            System.out.println("JavaBlocks demo GL: " + Gdx.gl.glGetString(GL20.GL_VENDOR) + " | "
+                    + Gdx.gl.glGetString(GL20.GL_RENDERER) + " | " + Gdx.gl.glGetString(GL20.GL_VERSION));
             System.out.println("JavaBlocks demo: " + renderer.stats());
+        }
+        if (maxFrames >= 90 && frameCount == 90) {
+            System.out.println("JavaBlocks demo at frame 90: fps=" + Gdx.graphics.getFramesPerSecond() + " " + renderer.stats());
         }
         if (screenshotPath != null && !screenshotSaved && frameCount >= Math.min(20, Math.max(1, maxFrames))) {
             screenshotSaved = true;
@@ -254,6 +310,7 @@ public final class JavaBlocksDemo extends ApplicationAdapter {
 
     @Override
     public void dispose() {
+        if (controllers != null) controllers.close();
         if (renderer != null) renderer.dispose();
         if (hudBatch != null) hudBatch.dispose();
         if (hudFont != null) hudFont.dispose();

@@ -9,7 +9,7 @@ JavaBlocks is a working foundation, not a finished Roblox-scale production platf
 - Shadow support uses one directional shadow map with 3×3 PCF. Cascaded shadow splits are computed/configurable in `ShadowSettings`, but the GL path does not yet render per-cascade maps.
 - Meshes come from built-in procedural primitives; OBJ import produces mesh data for CPU use but is not yet wired into GPU upload/skeletal skinning. PBR texture maps (albedo/normal/metallic-roughness) are declared in materials but the bundled shader path uses uniform colors + procedural environment lighting.
 - There is no skeletal animation, FBX/GLTF import, terrain GPU LOD, custom material editor or visual shader graph in this build.
-- Rendering tests validate pure logic and shader-source invariants; GL correctness is smoke-tested under Xvfb with Mesa llvmpipe (13 FPS for the demo on the build VM, no GPU).
+- Rendering tests validate pure logic and shader-source invariants. Runtime performance depends on the GL driver: the bundled demo reaches the 60 FPS vsync cap at HIGH quality / 1280×720 on an AMD Radeon R9 M360 (Mesa radeonsi OpenGL 4.6). Headless Xvfb smoke runs that force `LIBGL_ALWAYS_SOFTWARE=1` use CPU llvmpipe and reach only ~7–13 FPS; that flag is for CI and must not be used for interactive play.
 
 ## Platform clients
 
@@ -26,6 +26,7 @@ JavaBlocks is a working foundation, not a finished Roblox-scale production platf
 
 ## Gameplay features
 
+- **Xbox One controller:** full core + GLFW backend and demo/Studio controls are implemented and tested with fake backends, static GLFW mapping tests and live recognition of a connected Xbox Wireless Controller (`slot 0`, GUID `050000005e040000130b000009050000`, HUD `connected - Xbox Wireless Controller`). Automated tests do not press physical buttons; interactive button/stick feel is for manual user testing. Only one controller is active in `InputManager` at a time (four slots tracked); GLFW 3.3 has no rumble API, so vibration requests are dispatched as a no-op hook; generic non-gamepad joysticks without a GLFW/SDL mapping are ignored; no controller-glyph UI or native Android/iOS/HTML gamepad bridge yet. See [CONTROLLER_SUPPORT.md](CONTROLLER_SUPPORT.md).
 - 3D physics supports boxes/spheres, AABB collisions, buoyancy and impulses; no rotational rigid body dynamics, convex hulls, meshes, soft bodies, ragdolls, vehicles or fractures. Use a JBullet integration as an extension.
 - 2D physics uses real Box2D, but the editor does not yet have a Box2D world panel or collider gizmos.
 - Audio logic (mixer, spatial math, adaptive music, voice processing) is fully tested, and a LibGDX audio facade exists; the desktop demo disables audio for headless compatibility. Microphone capture is an interface only.

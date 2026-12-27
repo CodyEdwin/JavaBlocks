@@ -25,20 +25,20 @@ Command:
 Result: **BUILD SUCCESSFUL** — 48 tasks executed. Test-result XML aggregation:
 
 ```
-suites 23   tests 92   failures 0   errors 0   skipped 0
+suites 26   tests 101   failures 0   errors 0   skipped 0
 ```
 
 Suites:
 
 | Module | Test classes |
 |---|---|
-| core (12 suites) | MathAndSignalTest, SceneTreeTest, EcsWorldTest, SceneSerializerTest, ProfilerAndResourcePathTest, RenderPipelineTest, PhysicsTest, AudioTest, InputAndAccessibilityTest, NetworkingTest, ScriptingTest, AiAndProcGenTest |
+| core (13 suites) | MathAndSignalTest, SceneTreeTest, EcsWorldTest, SceneSerializerTest, ProfilerAndResourcePathTest, RenderPipelineTest, PhysicsTest, AudioTest, InputAndAccessibilityTest, ControllerManagerTest, NetworkingTest, ScriptingTest, AiAndProcGenTest |
 | assets | AssetsTest |
 | plugins | PluginManagerTest |
 | opencode | OpenCodeIntegrationTest |
 | marketplace | MarketplaceServicesTest |
 | server | ApiServerTest |
-| editor | EditorModelTest |
+| editor (3 suites) | EditorModelTest, StudioControllerBindingsTest, input.XboxMappingTest |
 | client-android / ios / html | AndroidPlatformAdapterTest, IosPlatformAdapterTest, HtmlPlatformAdapterTest |
 | tools | CliProcessorTest |
 | benchmarks | BenchmarkSuiteTest |
@@ -75,6 +75,27 @@ Recorded headline rates (this VM, single run):
 | Editor undo/redo command churn | 13,714 command-cycles/s |
 
 ## 4. Desktop runtime smoke tests (real GL via LWJGL3 under Xvfb)
+
+### GPU run (hardware accelerated — interactive target)
+
+```bash
+env DISPLAY=:0.0 ./gradlew :client-desktop:run --args="demo --frames 100 --screenshot /tmp/opencode/javablocks_demo_hw.png" --console=plain
+```
+
+Observed output:
+
+```
+JavaBlocks demo controller connected: Xbox Wireless Controller (slot 0, guid 050000005e040000130b000009050000)
+JavaBlocks demo GL: AMD | AMD Radeon R9 M360 (radeonsi, verde, ACO, DRM 3.64, 7.3.11-arch1-2) | 4.6 (Core Profile) Mesa 26.3.3-arch1.1
+JavaBlocks demo: RenderStats[renderedMeshes=18, submittedMeshes=18, culledMeshes=0, shadowCasters=12, drawCalls=30,
+triangles=12738, transparentMeshes=2, hdrFramebuffer=true, shadowPass=true, bloomPass=true, quality=HIGH]
+JavaBlocks demo at frame 90: fps=60 RenderStats[...quality=HIGH]
+BUILD SUCCESSFUL
+```
+
+**60 FPS at the vsync cap at HIGH quality** (1280×720, HDR RGBA16F, 12 shadow casters, bloom, ACES, FXAA) on the AMD Radeon R9 M360. No quality settings were reduced.
+
+> **Important:** the earlier 7–13 FPS numbers came from smoke runs that explicitly set `LIBGL_ALWAYS_SOFTWARE=1` (Mesa llvmpipe on CPU under a headless display). That flag is appropriate only for CI/headless smoke testing; it must **not** be set for interactive play. The interactive demo was relaunched without it.
 
 ### Neon Plaza PBR demo
 
@@ -134,7 +155,23 @@ Observed NDJSON events:
 
 This is the exact `opencode run --format json --auto` invocation shape and event schema parsed by `OpenCodeCliClient` (verified with stub-executable tests, including session continuation).
 
-## 6. Reproducibility
+## 6. Xbox One controller verification
+
+- **Automated:** `ControllerManagerTest` (5 tests: hot-plug, active fallback, device replacement, button edges, sticks, trigger zoom, rumble dispatch, signals, validation), `XboxMappingTest` (3 tests: full GLFW/Xbox button map, trigger normalization, backend metadata), `StudioControllerBindingsTest` (1 test: Studio play/pause/stop/undo/redo + camera/zoom bindings). All pass in the 101-test run above.
+- **Physical hardware detection:** the user connected an **Xbox Wireless Controller**; a 30-frame Xvfb run of the Neon Plaza demo printed:
+
+  ```
+  JavaBlocks demo controller connected: Xbox Wireless Controller (slot 0, guid 050000005e040000130b000009050000)
+  JavaBlocks demo: RenderStats[renderedMeshes=18, submittedMeshes=18, culledMeshes=0, shadowCasters=12, drawCalls=30,
+  triangles=12738, transparentMeshes=2, hdrFramebuffer=true, shadowPass=true, bloomPass=true, quality=HIGH]
+  JavaBlocks demo screenshot saved: /tmp/opencode/javablocks_demo_xbox.png
+  BUILD SUCCESSFUL
+  ```
+
+  The inspected HUD screenshot reads `Xbox One: connected - Xbox Wireless Controller | Right stick orbit, LT/RT zoom, A auto-orbit, X reset, Menu exit` and is stored at [docs/images/neon-plaza-demo.png](images/neon-plaza-demo.png).
+- **Studio:** 30-frame run on the hardware display with the connected controller completed without errors (`BUILD SUCCESSFUL`, screenshot `docs/images/studio.png`); console shows `Controller connected: Xbox Wireless Controller` and `[INFO] Controller connected: Xbox Wireless Controller (slot 0)`, and the FPS readout shows `PAD: Xbox Wireless Cont...`.
+
+## 7. Reproducibility
 
 ```bash
 ./gradlew clean test
@@ -144,6 +181,6 @@ This is the exact `opencode run --format json --auto` invocation shape and event
 env DISPLAY=:98 LIBGL_ALWAYS_SOFTWARE=1 ./gradlew :client-desktop:run --args="demo --frames 30 --screenshot /tmp/jb-demo.png"
 ```
 
-## 7. Out of scope for runtime verification
+## 8. Out of scope for runtime verification
 
-Android APK, iOS IPA, GWT web bundle, physical gamepad/audio hardware, cloud deployment, payment processing, live multi-user editing and a live model prompt from inside Studio were not executable in this environment. See [LIMITATIONS.md](LIMITATIONS.md).
+Android APK, iOS IPA, GWT web bundle, controller hardware vibration, non-Xbox gamepads, automated physical button/stick presses, cloud deployment, payment processing and live multi-user editing were not executable in this environment. Physical Xbox Wireless Controller recognition and the complete demo/Studio control paths are recorded in section 6; pressing buttons interactively is for manual user testing. See [CONTROLLER_SUPPORT.md](CONTROLLER_SUPPORT.md) and [LIMITATIONS.md](LIMITATIONS.md).
