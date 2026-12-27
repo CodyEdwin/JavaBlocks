@@ -73,11 +73,22 @@ opencode run --format json [--session <id>] [--model <provider/model>] [--agent 
 It reads NDJSON events from stdout:
 
 - `{"type":"step_start","sessionID":"ses_…", …}` — captures the session id.
-- `{"type":"text","part":{"id":"…","text":"…"}}` — collects assistant text; repeated events for the same `part.id` replace earlier partial text.
+- `{"type":"text","part":{"id":"…","text":"…"}}` — collects assistant text; repeated events for the same `part.id` replace earlier partial text (the ModelCreator streaming parser turns appended snapshots into `TEXT_DELTA` events for its live log).
 - `{"type":"step_finish", "cost": 0.012, …}` — accumulates cost metadata.
 - `{"type":"error","error":{"data":{"message":"…"}}}` — surfaces the failure.
 
 Sessions are reused on subsequent calls (`--session`). If output is not JSON (custom wrapper), raw stdout is treated as the reply. Timeouts kill the child process and return a structured failure. Non-zero exits return `success=false` with stderr/stdout text.
+
+## AI 3D model creator (`jb model` / Studio **Model AI**)
+
+ModelCreator uses the same local OpenCode CLI through its own streaming client (in the
+`:modelcreator` module) to write 3D model recipes, then validates, compiles, quality-scores,
+refines and exports them to JavaBlocks bundles. It also ships an MCP stdio server (`jb model mcp` /
+`./run.sh mcp`) with `recipe_schema`, `list_models`, `get_model`, `create_model` and `export_model`
+tools for interactive OpenCode sessions, and `jb model new <dir>` scaffolds an `opencode.json`
+pointing at it. In Studio, **Model AI** streams every AI message/tool call/step token/cost into a
+live activity log with a running indicator and inserts the finished model into the scene. See
+[MODEL_CREATOR.md](MODEL_CREATOR.md).
 
 ## Verified in this repository
 

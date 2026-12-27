@@ -12,6 +12,7 @@
 8. Press `Ctrl+K` (or the toolbar search icon) to open the **command palette** and run any Studio action by typing, e.g. `add cube`, `toggle light`, `play`, `save`.
 9. In the console at the bottom type `stats` and press Enter, or `save /tmp/my-first-scene.jbs`. Use the `Filter output...` field to search the log, `Clear` to empty it, and `Up`/`Down` in the input for command history.
 10. Press `F1` at any time for the keyboard/controller shortcut sheet. The status bar shows the latest action, scene stats, FPS and controller connection. A full component/theming reference is in [UI_GUIDE.md](UI_GUIDE.md).
+11. Click **Model AI** in the toolbar (or `Ctrl+K` → **Open AI Model Creator**) to generate a 3D model from a text prompt — see section 3b below.
 
 ## 2. Console commands and JB Script
 
@@ -100,6 +101,44 @@ The AI receives the current `scenes/main.jbs`, JavaBlocks API notes and your req
 ```
 
 In Studio's **AI Help** window the same flow works against the working directory; prompts include the currently edited scene automatically.
+
+## 3b. Generate a 3D model with AI (ModelCreator)
+
+You need the local `opencode` CLI signed in to your OpenCode Go subscription (no API keys).
+
+**In Studio:**
+
+1. Click **Model AI** in the toolbar (or press `Ctrl+K` and choose **Open AI Model Creator**). The **AI Model Creator** window opens over the viewport.
+2. Type a prompt, for example `a bronze steampunk lantern with a glowing blue core, brass cage and riveted cap`. Optionally fill **Name** (e.g. `Steampunk Lantern`) and **Model** (`provider/model`). Keep **AAA critique + refine pass (2-pass)** checked for the higher-quality two-pass flow, or uncheck it for speed.
+3. Press **Generate Model with AI**. A full AAA recipe asks the model to write a large JSON file, so reasoning models can take several minutes per pass; the log shows `OpenCode session`, `AI step started`, a heartbeat line updating every 10 seconds while the model is quiet, then streamed AI messages, tool calls and step token/cost lines as OpenCode emits them. While OpenCode works you'll see:
+   - a **RUNNING** pill, animated spinner, phase label (`Designing the model recipe (pass 1/2)...`, `AAA art-director refine pass (pass 2/2)...`), progress bar, elapsed timer and token/cost totals;
+   - a **LIVE AI ACTIVITY** log streaming every AI message (`AI ...`), tool call (`Tool write [completed] ...`), step token/cost summary, heartbeat (`Still waiting for OpenCode... 40s elapsed ...`) and phase/quality/save/export line;
+   - the status bar showing `Model AI: <phase> (<elapsed>s)` and the scene console logging milestones.
+   - The **Model** field can stay blank to use the same default model as your local `opencode` CLI; enter `provider/model` (optionally `#variant`) to override it. Press **Cancel** any time to stop the run and terminate the OpenCode process.
+4. When it finishes, the status card turns green with the triangle count and quality score, the log shows `MODEL READY` / `Exported JavaBlocks bundle to ...` / `Added ... to the Studio scene`, and the model appears in the live viewport as a selected node tree with a `MODEL` badge. Files are saved to `models/<slug>.model.json` and `exports/<slug>/` (`<slug>.obj`, `.mtl`, `.jbmodel.json`, `.jbs`). Press `Ctrl+Z` to undo the insertion if you don't want it.
+5. Pick any previously generated model from the **Model Library** to preview its quality report, then press **Add Selected to Scene** to insert it again. Models exported in `exports/` are re-registered automatically the next time Studio starts, so saved scenes keep rendering them.
+6. Prefer the command line? See below.
+
+**From the CLI:**
+
+```bash
+# Check the toolchain and OpenCode availability
+./run.sh model doctor
+
+# Generate a model (AI draft + AAA critique/refine), stream progress, export the bundle
+./run.sh model ai "a bronze steampunk lantern with a glowing blue core" \
+  --name "Steampunk Lantern" --workspace . --export
+
+# Or via the JavaBlocks CLI directly
+./gradlew :tools:run --args="model generate \"a bronze steampunk lantern with a glowing blue core\" --name \"Steampunk Lantern\" --single-pass --export"
+
+# Inspect, rebuild and re-export saved recipes
+./run.sh model list --workspace .
+./run.sh model build models/steampunk-lantern.model.json
+./run.sh model export models/steampunk-lantern.model.json
+```
+
+The CLI prints `[drafting 12%] ...`, `[ai] ...`, `[tool] ...`, `[step] finished ... tokens ... cost ...`, `[wait] Still waiting ...` heartbeats, quality reports and save/export lines live. It allows up to 30 minutes per OpenCode call by default (`--timeout` overrides). Add `--json` for a machine-readable final result (the stream moves to stderr). `./run.sh mcp --workspace .` starts the ModelCreator MCP server for interactive OpenCode sessions. Full details, workspace layout, event types and limitations: [MODEL_CREATOR.md](MODEL_CREATOR.md).
 
 ## 4. Run a local multiplayer session
 

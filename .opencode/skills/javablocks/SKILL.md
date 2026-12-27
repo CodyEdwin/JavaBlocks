@@ -16,7 +16,8 @@ description: Build and edit JavaBlocks games, scenes (.jbs), JB Script gameplay,
   - Scripting: `JbScript`, `SceneScriptHost` (`spawn`, `spawn_mesh`, `move`, `set_property`, `get_property`, `remove`, `node_exists`).
   - AI/procgen: `AStarPathfinder`, `StateMachine`, `BehaviorTree`, `TerrainGenerator`, `ThermalErosion`, `HydraulicErosion`, `PropScatter`.
 - `ui`: in-house Scene2D design system — `UiTheme`/`UiPalette` (dark default, light, high-contrast), `UiSkinBuilder`, `UiComponents`, `UiTreeModel`/`UiTreeView`, `UiCollapsibleSection`, `UiStatusBar`, `UiToastHost`/`UiToastQueue`, `UiCommandPalette`/`UiCommandPaletteOverlay`, `UiDialogs`. Generated icons/rounded drawables, no external assets. See `docs/UI_GUIDE.md`.
-- `editor`: `EditorModel` (undo/redo commands, inspector, console, play mode), `StudioApplication` (built on `ui`), `StudioWindow` (screen-fitting window sizing), `StudioLauncher`. Run `./gradlew :client-desktop:uiJourney` under Xvfb for scripted UI verification.
+- `editor`: `EditorModel` (undo/redo commands, inspector, console, play mode), `StudioApplication` (built on `ui`), `ModelCreatorPanel` (AI Model Creator window: prompt/name/model, streaming live log, running spinner/progress, library, quality, add-to-scene), `ModelSceneInstaller` (mesh/material registration + model node tree + exported bundle loading), `StudioWindow` (screen-fitting window sizing), `StudioLauncher`. Run `./gradlew :client-desktop:uiJourney` under Xvfb for scripted UI verification.
+- `modelcreator`: AI 3D model creator pipeline ported from ModelCreator — `ModelWorkspace` (`models/*.model.json`, `exports/<slug>/{obj,mtl,jbmodel.json,jbs}`), `ModelRecipe`/`Shape` DSL (`box/sphere/cylinder/cone/torus/capsule/plane/extrude/lathe`), `MeshBuilder`, `ModelQualityAnalyzer`, `JavaBlocksExporter`, `OpenCodeClient`/`OpenCodeCliClient` (streaming `AiStreamEvent` + `ModelGenerationListener`), `ModelAiGenerator` (draft + AAA critique/refine), `ModelGenerationService`, `McpServer` (stdio tools `recipe_schema`, `list_models`, `get_model`, `create_model`, `export_model`) and `cli.CliProcessor` (also `jb model ai|generate|list|build|export|schema|doctor|new|mcp`). `./run.sh model ...` / `./run.sh mcp` / `./run.sh` are convenience launchers. See `docs/MODEL_CREATOR.md`.
 - `opencode`: `OpenCodeCliClient`, `OpenCodeOptions`, `OpenCodePromptBuilder`, `OpenCodeWorkspace`.
 - `marketplace` / `server`: H2 services + REST API.
 - `assets`: `AssetRegistry`, `AssetPipeline`, `HotReloadService`, `ObjImporter`, `AtlasPacker`, `ProceduralTexture`.
@@ -33,7 +34,9 @@ description: Build and edit JavaBlocks games, scenes (.jbs), JB Script gameplay,
  ]}
 ```
 
-Mesh properties: `mesh` = cube/sphere/cylinder/cone/plane (or registered id), `material` = gold/brushed_steel/cobalt_plastic/neon_cyan/neon_magenta/glass/concrete/rubber_dark/plaza/patina/ruby, optional `script`.
+Mesh properties: `mesh` = cube/sphere/cylinder/cone/plane (or registered id, e.g. a generated model group `<slug>__<material>` registered by `ModelSceneInstaller`), `material` = gold/brushed_steel/cobalt_plastic/neon_cyan/neon_magenta/glass/concrete/rubber_dark/plaza/patina/ruby (or a custom PBR material name), optional `script`.
+
+Generated AI models are inserted as a root node plus one child per material group. Provenance lives on the root: `modelSource = "modelcreator"`, `modelSlug`, `modelParts`, `modelFile` (path to the exported `.jbmodel.json`); children carry `mesh`, `material`, `triangles`. Previously exported bundles in `exports/*/*.jbmodel.json` are registered automatically when Studio starts.
 
 ## JB Script essentials
 
@@ -56,5 +59,5 @@ Built-ins: `print`, `len`, `range`, `str`, `int`, `float`, `abs`, `min`, `max`, 
 1. Read existing files before editing; keep diffs focused.
 2. Add/adjust JUnit tests under the owning module.
 3. Run `./gradlew :<module>:test`, then `./gradlew test` for cross-module changes.
-4. For AI game building, invoke OpenCode with project context; never store API keys.
+4. For AI game building, invoke OpenCode with project context; never store API keys. For AI 3D models, use Studio **Model AI** or `./run.sh model ai "<prompt>" --export` (streaming log/progress; workspace defaults to cwd, override with `--workspace` / `-Djavablocks.modelWorkspace`). See `docs/MODEL_CREATOR.md`.
 5. For scene edits, validate with `SceneSerializer.load` / `jb validate`.

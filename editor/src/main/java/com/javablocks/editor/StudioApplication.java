@@ -19,13 +19,16 @@ import com.badlogic.gdx.graphics.PerspectiveCamera;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.PixmapIO;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
+import com.badlogic.gdx.math.Interpolation;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.scenes.scene2d.Actor;
+import com.badlogic.gdx.scenes.scene2d.actions.Actions;
 import com.badlogic.gdx.scenes.scene2d.InputEvent;
 import com.badlogic.gdx.scenes.scene2d.InputListener;
 import com.badlogic.gdx.scenes.scene2d.Stage;
 import com.badlogic.gdx.scenes.scene2d.Touchable;
 import com.badlogic.gdx.scenes.scene2d.ui.CheckBox;
+import com.badlogic.gdx.scenes.scene2d.ui.Image;
 import com.badlogic.gdx.scenes.scene2d.ui.ImageButton;
 import com.badlogic.gdx.scenes.scene2d.ui.ImageTextButton;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
@@ -52,6 +55,10 @@ import com.javablocks.core.render.QualitySettings;
 import com.javablocks.core.render.QualityTier;
 import com.javablocks.core.scene.NodeRegistry;
 import com.javablocks.editor.input.Lwjgl3GamepadBackend;
+import com.javablocks.modelcreator.javablocks.ExportResult;
+import com.javablocks.modelcreator.opencode.ModelGenerationResult;
+import com.javablocks.modelcreator.workspace.ModelBuild;
+import com.javablocks.modelcreator.workspace.ModelWorkspace;
 import com.javablocks.opencode.OpenCodeCliClient;
 import com.javablocks.opencode.OpenCodeClient;
 import com.javablocks.opencode.OpenCodeOptions;
@@ -109,6 +116,7 @@ public class StudioApplication extends ApplicationAdapter {
     protected ImageButton undoButton;
     protected ImageButton redoButton;
     protected ImageTextButton aiButton;
+    protected ImageTextButton modelAiButton;
     protected ImageButton themeButton;
     protected ImageButton paletteButton;
     protected ImageButton helpButton;
@@ -124,6 +132,16 @@ public class StudioApplication extends ApplicationAdapter {
     protected Table viewportHole;
     protected Table viewportOverlay;
     protected Table viewportModeHost;
+    protected Table modelRunChip;
+    protected Label modelRunLabel;
+
+    // AI Model Creator
+    protected ModelWorkspace modelWorkspace;
+    protected ModelCreatorPanel modelPanel;
+    private String lastModelRunChipText = "";
+    private String lastModelRunPhase = "";
+    private int lastModelRunSecond = -1;
+    private boolean lastModelRunVisible;
 
     // Inspector
     protected Label selectionLabel;
@@ -238,11 +256,13 @@ public class StudioApplication extends ApplicationAdapter {
         model = new EditorModel(NodeRegistry.defaultRegistry());
         if (starterScene) populateStarterScene();
         model.loadDiscoveredPlugins();
+        modelWorkspace = createModelWorkspace();
         Gdx.input.setInputProcessor(null);
         buildSkin();
         buildUi();
         Gdx.input.setInputProcessor(stage);
         initRenderer();
+        registerExportedModelAssets();
         initControllerInput();
 
         studioMaxFrames = Integer.getInteger("javablocks.studio.maxFrames", 0);
@@ -370,6 +390,35 @@ public class StudioApplication extends ApplicationAdapter {
         model.console().info("Starter showcase scene loaded.");
     }
 
+    // ---- AI Model Creator workspace and client hooks -------------------------------------------
+
+    /** Resolves the model workspace (models/ + exports/); defaults to the process working directory. */
+    protected ModelWorkspace createModelWorkspace() {
+        String configured = System.getProperty("javablocks.modelWorkspace");
+        if (configured == null || configured.isBlank()) configured = System.getenv("JAVABLOCKS_MODEL_WORKSPACE");
+        Path root = configured == null || configured.isBlank()
+                ? Path.of(System.getProperty("user.dir", "."))
+                : Path.of(configured);
+        return new ModelWorkspace(root.toAbsolutePath().normalize());
+    }
+
+    /** Overridable OpenCode client factory for the AI Model Creator (injectable in verification). */
+    protected com.javablocks.modelcreator.opencode.OpenCodeClient createModelCreatorClient(
+            com.javablocks.modelcreator.opencode.OpenCodeOptions options) {
+        return new com.javablocks.modelcreator.opencode.OpenCodeCliClient(options);
+    }
+
+    /** Registers previously exported .jbmodel.json bundles so saved scenes with AI models render. */
+    protected void registerExportedModelAssets() {
+        if (renderer == null || modelWorkspace == null) return;
+        List<ModelSceneInstaller.ModelBundle> bundles = ModelSceneInstaller.registerExportedBundles(
+                renderer.meshes(), renderer.materials(), modelWorkspace.exportsDir());
+        if (!bundles.isEmpty() && model != null) {
+            model.console().info("Registered " + bundles.size() + " exported AI model bundle"
+                    + (bundles.size() == 1 ? "" : "s") + " from " + modelWorkspace.exportsDir());
+        }
+    }
+
     // ---- Skin -----------------------------------------------------------------------------------
 
     protected void buildSkin() {
@@ -411,6 +460,7 @@ public class StudioApplication extends ApplicationAdapter {
         helpDialog = null;
 
         buildAiWindow();
+        buildModelCreatorWindow();
         toastHost = new UiToastHost(skin);
         stage.addActor(toastHost);
         buildCommandPalette();
@@ -447,7 +497,7 @@ public class StudioApplication extends ApplicationAdapter {
         sceneTitle = new Label("Untitled", skin, "body");
         sceneTitle.setEllipsis(true);
         sceneTitle.setColor(theme.palette.textPrimary);
-        sceneChip.add(sceneTitle).width(150f);
+        sceneChip.add(sceneTitle).width(118f);
         bar.add(sceneChip).height(32f).padRight(12f);
         bar.add(UiComponents.verticalDivider(skin)).width(1f).height(28f).padRight(8f);
 
@@ -464,6 +514,9 @@ public class StudioApplication extends ApplicationAdapter {
         aiButton = UiComponents.toolButton(skin, "AI Help", "sparkles", this::toggleAiWindow);
         aiButton.getImage().setColor(theme.palette.accentOnSurface);
         bar.add(aiButton).height(36f);
+        modelAiButton = UiComponents.toolButton(skin, "Model AI", "cube", this::toggleModelCreatorWindow);
+        modelAiButton.getImage().setColor(theme.palette.accentOnSurface);
+        bar.add(modelAiButton).height(36f).padLeft(2f);
         bar.add().expandX().fillX();
 
         // Playback group.
@@ -536,6 +589,19 @@ public class StudioApplication extends ApplicationAdapter {
         hintChip.add(UiComponents.icon(skin, "camera", theme.palette.textSecondary, 14f)).size(15f).padRight(5f);
         hintChip.add(UiComponents.caption(skin, "Right-drag to orbit  |  Scroll to zoom"));
         topRow.add(hintChip).height(28f);
+        modelRunChip = new Table();
+        modelRunChip.setBackground(skin.getDrawable("pill-info"));
+        modelRunChip.setTouchable(Touchable.disabled);
+        Image runIcon = UiComponents.icon(skin, "loader", theme.palette.info, 12f);
+        runIcon.setSize(12f, 12f);
+        runIcon.setOrigin(Align.center);
+        runIcon.addAction(Actions.forever(Actions.rotateBy(-360f, 0.9f, Interpolation.linear)));
+        modelRunChip.add(runIcon).size(12f).padRight(5f);
+        modelRunLabel = new Label("MODEL AI", skin, "caption");
+        modelRunLabel.setColor(theme.palette.textPrimary);
+        modelRunChip.add(modelRunLabel);
+        modelRunChip.setVisible(false);
+        topRow.add(modelRunChip).height(28f).padLeft(6f);
         topRow.add().expandX().fillX();
         topRow.add(UiComponents.toolButton(skin, "Reset View", "refresh", this::resetViewFromUi)).height(32f);
         viewportOverlay.add(topRow).growX().top().pad(10f);
@@ -962,6 +1028,7 @@ public class StudioApplication extends ApplicationAdapter {
         commandPalette.add("reset-view", "Reset Camera View", "View", "", "camera", this::resetViewFromUi);
         commandPalette.add("theme", "Toggle Light / Dark Theme", "View", "", "light".equals(themeKey) ? "moon" : "sun", this::toggleThemeFromUi);
         commandPalette.add("ai", "Open AI Game Builder", "Tools", "Ctrl+I", "sparkles", this::openAiWindow);
+        commandPalette.add("model-ai", "Open AI Model Creator", "Tools", "", "cube", this::openModelCreatorWindow);
         commandPalette.add("clear-console", "Clear Console", "Tools", "", "trash", this::clearConsoleFromUi);
         commandPalette.add("shortcuts", "Show Keyboard Shortcuts", "Help", "F1", "info", this::showShortcutsDialog);
         paletteOverlay = new UiCommandPaletteOverlay(skin, commandPalette, stage);
@@ -1075,6 +1142,107 @@ public class StudioApplication extends ApplicationAdapter {
             }
         });
         stage.addActor(aiWindow);
+    }
+
+    // ---- AI Model Creator window ----------------------------------------------------------------
+
+    protected void buildModelCreatorWindow() {
+        if (modelWorkspace == null) modelWorkspace = createModelWorkspace();
+        modelPanel = new ModelCreatorPanel(skin, stage, modelWorkspace, this::createModelCreatorClient,
+                new ModelCreatorPanel.Listener() {
+                    @Override
+                    public boolean addModelToScene(ModelBuild build, ExportResult export) {
+                        return addGeneratedModelToScene(build, export);
+                    }
+
+                    @Override
+                    public void onGenerationFinished(ModelGenerationResult result, ModelBuild build, ExportResult export, boolean added) {
+                        handleModelGenerationFinished(result, build, export, added);
+                    }
+
+                    @Override
+                    public void onConsole(String message, UiStatusBar.Tone tone) {
+                        logModelMilestone(message, tone);
+                    }
+                });
+        modelPanel.setEditing(model != null && model.mode() == EditorModel.Mode.EDIT);
+    }
+
+    protected void toggleModelCreatorWindow() {
+        if (modelPanel == null) return;
+        if (modelPanel.isOpen()) modelPanel.close();
+        else openModelCreatorWindow();
+    }
+
+    protected void openModelCreatorWindow() {
+        if (modelPanel == null) return;
+        // Toasts are docked over the viewport where the large model window opens; clear stale ones
+        // so nothing covers the prompt/log when the window appears.
+        if (toastHost != null) toastHost.dismissAll();
+        modelPanel.open();
+    }
+
+    /** Registers mesh/material groups and inserts a generated model into the edited scene undoably. */
+    protected boolean addGeneratedModelToScene(ModelBuild build, ExportResult export) {
+        if (build == null || export == null || renderer == null) return false;
+        if (model.mode() != EditorModel.Mode.EDIT) return false;
+        String slug = export.baseName() == null || export.baseName().isBlank()
+                ? ModelWorkspace.slugify(build.recipe().name()) : export.baseName();
+        ModelSceneInstaller.registerMaterials(renderer.materials(), build.recipe(), build.mesh());
+        ModelSceneInstaller.registerMeshes(renderer.meshes(), slug, build.mesh());
+        String base = build.recipe().name() == null || build.recipe().name().isBlank()
+                ? "Model" : build.recipe().name().trim();
+        String rootName = base;
+        int suffix = 2;
+        while (model.findNodeByName(rootName) != null) rootName = base + " " + (suffix++);
+        Node root = ModelSceneInstaller.buildModelNode(slug, build.recipe(), build.mesh(), rootName);
+        root.setProperty(ModelSceneInstaller.MODEL_FILE_PROPERTY, export.jbmodelFile().toAbsolutePath().toString());
+        model.addNode(root);
+        model.console().info("Added AI model '" + rootName + "' from exports/" + slug + " ("
+                + root.getChildCount() + " mesh groups, " + build.mesh().triangleCount() + " triangles, quality "
+                + build.quality().score() + "/100).");
+        setStatus("Added AI model '" + rootName + "' to the scene", UiStatusBar.Tone.SUCCESS);
+        toast(UiToastQueue.Level.SUCCESS, "Model added to scene",
+                rootName + " - " + root.getChildCount() + " mesh groups, " + build.mesh().triangleCount()
+                        + " triangles, quality " + build.quality().score() + "/100.");
+        lastUiRevision = Long.MIN_VALUE;
+        return true;
+    }
+
+    protected void handleModelGenerationFinished(ModelGenerationResult result, ModelBuild build, ExportResult export, boolean added) {
+        if (result == null || !result.success()) {
+            String error = result == null || result.error() == null ? "Unknown error" : result.error();
+            if (error.toLowerCase(java.util.Locale.ROOT).contains("cancelled")) {
+                setStatus("AI model generation cancelled", UiStatusBar.Tone.WARNING);
+                toast(UiToastQueue.Level.WARNING, "Model generation cancelled", "No model was added to the scene.");
+                if (model != null) model.console().warn("Model AI: generation cancelled");
+                return;
+            }
+            setStatus("AI model generation failed: " + error, UiStatusBar.Tone.ERROR);
+            toast(UiToastQueue.Level.ERROR, "Model generation failed", error);
+            if (model != null) model.console().error("Model AI: " + error);
+            return;
+        }
+        String name = build != null ? build.recipe().name() : "Model";
+        if (!added) {
+            setStatus("AI model '" + name + "' is ready - click Add Selected to Scene", UiStatusBar.Tone.INFO);
+            toast(UiToastQueue.Level.WARNING, "Model ready",
+                    "Stop play mode, then click Add Selected to Scene to insert '" + name + "'.");
+        }
+        if (model != null) {
+            String summary = "Model AI: '" + name + "' generated"
+                    + (build != null ? " - " + build.quality().summary() : "")
+                    + (export != null ? " | exported to " + export.directory() : "");
+            model.console().info(summary);
+            if (result.notice() != null) model.console().warn("Model AI: " + result.notice());
+        }
+    }
+
+    protected void logModelMilestone(String message, UiStatusBar.Tone tone) {
+        if (model == null || message == null) return;
+        if (tone == UiStatusBar.Tone.ERROR) model.console().error(message);
+        else if (tone == UiStatusBar.Tone.WARNING) model.console().warn(message);
+        else model.console().info(message);
     }
 
     protected void toggleAiWindow() {
@@ -1314,6 +1482,12 @@ public class StudioApplication extends ApplicationAdapter {
     }
 
     protected void toggleThemeFromUi() {
+        if (modelPanel != null && modelPanel.isGenerating()) {
+            setStatus("Wait for model generation to finish before switching themes", UiStatusBar.Tone.WARNING);
+            toast(UiToastQueue.Level.WARNING, "Model AI is generating",
+                    "Wait for the current model generation to finish before switching themes.");
+            return;
+        }
         String next = "light".equals(themeKey) ? "dark" : "light";
         applyTheme(next);
         toast(UiToastQueue.Level.INFO, "light".equals(next) ? "Light mode enabled" : "Dark mode enabled",
@@ -1322,11 +1496,15 @@ public class StudioApplication extends ApplicationAdapter {
 
     /** Rebuilds the entire Scene2D UI and skin for a different theme without losing scene state. */
     protected void applyTheme(String nextThemeKey) {
+        if (modelPanel != null && modelPanel.isGenerating()) return;
         String normalized = normalizeThemeKey(nextThemeKey);
         if (normalized.equals(themeKey) && stage != null) return;
         Map<Node, Boolean> expansion = captureTreeExpansion();
         boolean hadAi = aiWindow != null && aiWindow.isVisible();
+        boolean hadModelPanel = modelPanel != null && modelPanel.isOpen();
         if (paletteOverlay != null) paletteOverlay.close();
+        if (modelPanel != null) modelPanel.dispose();
+        modelPanel = null;
         if (stage != null) stage.dispose();
         if (skin != null) skin.dispose();
         aiWindow = null;
@@ -1337,6 +1515,8 @@ public class StudioApplication extends ApplicationAdapter {
         treeView = null;
         statusBar = null;
         viewportModeHost = null;
+        modelRunChip = null;
+        modelRunLabel = null;
         materialChips.clear();
         treeEntries.clear();
         aiWindowPositioned = false;
@@ -1349,6 +1529,7 @@ public class StudioApplication extends ApplicationAdapter {
         syncUi();
         updateCamera(0f);
         if (hadAi) openAiWindow();
+        if (hadModelPanel) openModelCreatorWindow();
     }
 
     protected void addStarterPrimitive(String mesh, String material) {
@@ -1537,6 +1718,7 @@ public class StudioApplication extends ApplicationAdapter {
         totalFrames++;
         if (model.mode() == EditorModel.Mode.PLAY) model.stepPlay(delta);
         handleController(delta);
+        if (modelPanel != null) modelPanel.tick(delta);
         if (toastHost != null) {
             toastHost.tick(delta);
             positionOverlays();
@@ -1583,6 +1765,7 @@ public class StudioApplication extends ApplicationAdapter {
                 if (paletteOverlay != null) paletteOverlay.open();
             }
             case "ai" -> openAiWindow();
+            case "model", "model-ai", "modelcreator" -> openModelCreatorWindow();
             case "help", "shortcuts" -> showShortcutsDialog();
             default -> {
             }
@@ -1644,6 +1827,10 @@ public class StudioApplication extends ApplicationAdapter {
         lastAiPromptText = null;
         lastFps = -1;
         consoleHistoryIndex = -1;
+        lastModelRunChipText = "";
+        lastModelRunPhase = "";
+        lastModelRunSecond = -1;
+        lastModelRunVisible = false;
     }
 
     private void syncUi() {
@@ -1671,9 +1858,51 @@ public class StudioApplication extends ApplicationAdapter {
             }
         }
         applyModeToControls();
+        updateModelRunIndicator();
         updateConsoleView();
         updateStatsView();
         updateStatusBarView();
+    }
+
+    /** Mirrors an in-flight AI model generation into the viewport chip and status bar. */
+    private void updateModelRunIndicator() {
+        if (modelPanel == null) return;
+        boolean running = modelPanel.isGenerating();
+        if (running != lastModelRunVisible) {
+            lastModelRunVisible = running;
+            lastModelRunSecond = -1;
+            lastModelRunPhase = "";
+        }
+        if (modelRunChip != null) {
+            if (running) {
+                long elapsed = modelPanel.elapsedSeconds();
+                String activity = compactModelActivity(modelPanel.currentPhaseLabel());
+                String text = "MODEL AI  |  " + activity + "  |  " + elapsed + "s";
+                if (!text.equals(lastModelRunChipText)) {
+                    lastModelRunChipText = text;
+                    modelRunLabel.setText(text);
+                }
+                if (!modelRunChip.isVisible()) modelRunChip.setVisible(true);
+            } else if (modelRunChip.isVisible()) {
+                modelRunChip.setVisible(false);
+                lastModelRunChipText = "";
+            }
+        }
+        if (running) {
+            long elapsed = modelPanel.elapsedSeconds();
+            String phase = modelPanel.currentPhaseLabel() == null ? "" : modelPanel.currentPhaseLabel();
+            if ((int) elapsed != lastModelRunSecond || !phase.equals(lastModelRunPhase)) {
+                lastModelRunSecond = (int) elapsed;
+                lastModelRunPhase = phase;
+                setStatus("Model AI: " + compactModelActivity(phase) + " (" + elapsed + "s)", UiStatusBar.Tone.INFO);
+            }
+        }
+    }
+
+    private static String compactModelActivity(String label) {
+        if (label == null || label.isBlank()) return "working...";
+        String text = label.replace("...", "").trim();
+        return text.length() > 46 ? text.substring(0, 43) + "..." : text;
     }
 
     private void applyModeToControls() {
@@ -1685,6 +1914,7 @@ public class StudioApplication extends ApplicationAdapter {
         if (playButton != null) playButton.setDisabled(!editing);
         if (pauseButton != null) pauseButton.setDisabled(editing);
         if (stopButton != null) stopButton.setDisabled(editing);
+        if (modelPanel != null) modelPanel.setEditing(editing);
         String label;
         String tone;
         UiStatusBar.Tone statusToneValue;
@@ -1840,7 +2070,13 @@ public class StudioApplication extends ApplicationAdapter {
         Node selected = model.getSelectedNode();
         if (selected != null) {
             UiTreeModel.Entry entry = treeEntries.get(selected);
-            if (entry != null) treeModel.select(entry);
+            if (entry != null) {
+                // Keep the selected node visible even when it was inserted programmatically (AI model, console spawn, undo).
+                for (UiTreeModel.Entry ancestor = entry; ancestor != null; ancestor = ancestor.parent()) {
+                    treeModel.setExpanded(ancestor, true);
+                }
+                treeModel.select(entry);
+            }
         }
         treeView.refresh();
     }
@@ -1857,6 +2093,7 @@ public class StudioApplication extends ApplicationAdapter {
 
     private String iconForNode(Node node) {
         if (node == model.getSceneRoot()) return "scene";
+        if (ModelSceneInstaller.MODEL_SOURCE_VALUE.equals(node.getString(ModelSceneInstaller.MODEL_SOURCE_PROPERTY, ""))) return "cube";
         if (!node.getString("script", "").isBlank()) return "code";
         if (node.getProperty("light", null) != null) return "light";
         String mesh = node.getString("mesh", "");
@@ -1873,6 +2110,7 @@ public class StudioApplication extends ApplicationAdapter {
 
     private String badgeForNode(Node node) {
         if (node == model.getSceneRoot()) return "SCENE";
+        if (ModelSceneInstaller.MODEL_SOURCE_VALUE.equals(node.getString(ModelSceneInstaller.MODEL_SOURCE_PROPERTY, ""))) return "MODEL";
         if (!node.getString("script", "").isBlank()) return "SCRIPT";
         String mesh = node.getString("mesh", "");
         if (mesh.isBlank() && node.getChildCount() > 0) return Integer.toString(node.getChildCount());
@@ -1956,6 +2194,7 @@ public class StudioApplication extends ApplicationAdapter {
     @Override
     public void dispose() {
         disposed = true;
+        if (modelPanel != null) modelPanel.dispose();
         if (controllers != null) controllers.close();
         if (aiExecutor != null) aiExecutor.shutdownNow();
         if (renderer != null) renderer.dispose();

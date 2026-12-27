@@ -1,9 +1,19 @@
 package com.javablocks.desktop;
 
 import java.io.File;
+import java.io.IOException;
 import java.io.PrintWriter;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
@@ -11,7 +21,19 @@ import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Application;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3ApplicationConfiguration;
 import com.javablocks.core.node.Node;
 import com.javablocks.editor.EditorModel;
+import com.javablocks.editor.ModelSceneInstaller;
 import com.javablocks.editor.StudioApplication;
+import com.javablocks.modelcreator.format.ModelRecipe;
+import com.javablocks.modelcreator.format.ModelRecipeJson;
+import com.javablocks.modelcreator.format.Part;
+import com.javablocks.modelcreator.format.Shape;
+import com.javablocks.modelcreator.format.StarterRecipes;
+import com.javablocks.modelcreator.opencode.AiStreamEvent;
+import com.javablocks.modelcreator.opencode.OpenCodeClient;
+import com.javablocks.modelcreator.opencode.OpenCodeOptions;
+import com.javablocks.modelcreator.opencode.OpenCodeResult;
+import com.javablocks.modelcreator.workspace.ModelBuild;
+import com.javablocks.modelcreator.workspace.ModelWorkspace;
 
 /**
  * Scripted end-to-end UI journey for JavaBlocks Studio. Runs the real application under a display
@@ -29,6 +51,9 @@ public final class StudioUiJourney extends StudioApplication {
     private int step;
     private int nextFrame;
     private boolean finished;
+    private Path workspaceRoot;
+    private BooleanSupplier waitCondition;
+    private int waitDeadlineFrame;
 
     private StudioUiJourney() {
         this.outDir = System.getProperty("javablocks.ui.journey.out", "/tmp/opencode/ui_journey");
@@ -51,9 +76,41 @@ public final class StudioUiJourney extends StudioApplication {
 
     @Override
     public void create() {
+        prepareModelWorkspace();
         super.create();
         if (toastHost != null) toastHost.dismissAll();
-        log("JavaBlocks Studio UI journey starting (theme=" + themeKey + ")");
+        log("JavaBlocks Studio UI journey starting (theme=" + themeKey + ", models=" + workspaceRoot + ")");
+    }
+
+    /** Creates a clean model workspace with one pre-exported bundle to verify startup asset registration. */
+    private void prepareModelWorkspace() {
+        workspaceRoot = Path.of(outDir, "workspace").toAbsolutePath().normalize();
+        try {
+            if (Files.exists(workspaceRoot)) {
+                try (Stream<Path> walk = Files.walk(workspaceRoot)) {
+                    walk.sorted(Comparator.reverseOrder()).forEach(path -> {
+                        try {
+                            Files.delete(path);
+                        } catch (Exception ignored) {
+                        }
+                    });
+                }
+            }
+            Files.createDirectories(workspaceRoot);
+            ModelWorkspace workspace = new ModelWorkspace(workspaceRoot);
+            ModelRecipe starter = StarterRecipes.starter("Starter Beacon");
+            workspace.saveRecipe("starter-beacon", starter);
+            ModelBuild build = workspace.buildRecipe("starter-beacon", starter);
+            workspace.exportBuild(build);
+        } catch (Exception e) {
+            throw new IllegalStateException("Could not prepare model workspace", e);
+        }
+        System.setProperty("javablocks.modelWorkspace", workspaceRoot.toString());
+    }
+
+    @Override
+    protected OpenCodeClient createModelCreatorClient(OpenCodeOptions options) {
+        return new FakeStreamingModelClient(workspaceRoot);
     }
 
     @Override
@@ -62,9 +119,24 @@ public final class StudioUiJourney extends StudioApplication {
         super.render();
         if (finished) return;
         frame++;
+        if (waitCondition != null) {
+            boolean met = false;
+            try {
+                met = waitCondition.getAsBoolean();
+            } catch (RuntimeException ignored) {
+            }
+            if (!met && frame < waitDeadlineFrame) return;
+            waitCondition = null;
+            nextFrame = frame + 1;
+        }
         if (frame < nextFrame) return;
         nextFrame = frame + 1;
         tick();
+    }
+
+    private void waitUntil(BooleanSupplier condition, int timeoutFrames) {
+        waitCondition = condition;
+        waitDeadlineFrame = frame + timeoutFrames;
     }
 
     private void tick() {
@@ -275,6 +347,116 @@ public final class StudioUiJourney extends StudioApplication {
                 case 30 -> {
                     check("Scene".equals(model.getSceneName()) && model.stats().nodes() == 1, "Ctrl+N creates a new empty scene");
                     capture("journey_13_new_scene");
+                    // Pre-exported model bundle in the workspace must have been registered at Studio startup.
+                    List<ModelSceneInstaller.ModelBundle> preloaded = ModelSceneInstaller.loadExportedBundles(modelWorkspace.exportsDir());
+                    check(preloaded.size() == 1, "pre-exported starter bundle is present in the workspace exports");
+                    boolean preRegistered = !preloaded.isEmpty() && preloaded.stream()
+                            .flatMap(bundle -> bundle.groups().stream())
+                            .allMatch(group -> renderer.meshes().has(group.meshId()));
+                    check(preRegistered, "startup registered exported starter model meshes in the renderer");
+                    check(modelPanel != null && !modelPanel.isOpen(), "Model AI window starts hidden");
+                    clickActor(modelAiButton);
+                    wait(2);
+                }
+                case 31 -> {
+                    check(modelPanel != null && modelPanel.isOpen(), "toolbar Model AI button opens the AI Model Creator window");
+                    check(modelPanel.libraryEntryCount() == 1, "model library lists the pre-exported starter model (count=" + (modelPanel == null ? -1 : modelPanel.libraryEntryCount()) + ")");
+                    check(modelPanel.logText().contains("OpenCode CLI ready"), "Model AI log reports OpenCode readiness");
+                    check(modelPanel.logLineCount() >= 1, "activity log is populated before the first run");
+                    clickActor(modelPanel.promptArea());
+                    wait(1);
+                }
+                case 32 -> {
+                    check(stage.getKeyboardFocus() == modelPanel.promptArea(), "clicking the prompt focuses the prompt editor");
+                    typeText("arcane lantern hero prop");
+                    wait(2);
+                    check("arcane lantern hero prop".equals(modelPanel.promptArea().getText()), "typing fills the model prompt");
+                    clickActor(modelPanel.generateButton());
+                    wait(1);
+                }
+                case 33 -> {
+                    check(modelPanel.isGenerating(), "Generate starts an AI model generation run");
+                    check(modelPanel.generateButton().isDisabled() && modelPanel.promptArea().isDisabled(), "controls lock while generating");
+                    check(!modelPanel.cancelButton().isDisabled() && modelPanel.cancelButton().isVisible(), "Cancel button is enabled while generating");
+                    check(modelPanel.runningHost().getChildren().size > 0, "RUNNING pill is shown in the activity header");
+                    check(modelRunChip != null && modelRunChip.isVisible(), "viewport MODEL AI running chip becomes visible");
+                    check(statusBar.message().startsWith("Model AI:"), "status bar shows Model AI progress: " + statusBar.message());
+                    waitUntil(() -> modelPanel.logText().contains("Drafting the Arcane Lantern ")
+                            && modelPanel.logText().contains("Still waiting for OpenCode... 20s elapsed")
+                            && modelPanel.isGenerating(), 900);
+                }
+                case 34 -> {
+                    check(modelPanel.isGenerating(), "generation is still running while the streamed text is inspected");
+                    check(modelPanel.logText().contains("AI step started"), "step_start event is logged live");
+                    check(modelPanel.logText().contains("Drafting "), "first streamed AI text chunk is logged live");
+                    check(modelPanel.logText().contains("Drafting the Arcane Lantern "), "streamed text delta updates the same log line");
+                    check(modelPanel.logText().contains("Still waiting for OpenCode... 20s elapsed"), "heartbeat row updates while the model is quiet");
+                    check(!modelPanel.logText().contains("Still waiting for OpenCode... 10s elapsed"), "heartbeat updates in place instead of appending duplicates");
+                    check(modelPanel.progressValue() > 0.05f, "progress bar advances during generation (" + modelPanel.progressValue() + ")");
+                    check(modelPanel.statusSpinner().isVisible(), "running spinner is visible in the status card");
+                    check(modelRunChip.isVisible() && modelRunLabel.getText().toString().contains("MODEL AI"), "viewport chip shows running activity: " + modelRunLabel.getText());
+                    check(modelPanel.statusLabel().getText().toString().toLowerCase().contains("designing")
+                            || modelPanel.statusLabel().getText().toString().toLowerCase().contains("validating")
+                            || modelPanel.statusLabel().getText().toString().toLowerCase().contains("refining")
+                            || modelPanel.statusLabel().getText().toString().toLowerCase().contains("pass"),
+                            "phase status label is shown: " + modelPanel.statusLabel().getText());
+                    capture("journey_14_model_streaming");
+                    waitUntil(() -> !modelPanel.isGenerating(), 900);
+                }
+                case 35 -> {
+                    check(!modelPanel.isGenerating(), "model generation finished after both passes");
+                    String modelLog = modelPanel.logText();
+                    check(modelLog.contains("Art-director review: adding layered gold filigree"), "refine-pass AI text was streamed into the log");
+                    check(modelLog.contains("Tool write [completed]"), "tool_use activity is logged");
+                    check(modelLog.contains("Step finished (stop)  |  tokens in 120, out 45, reasoning 30"), "draft step tokens/cost are logged");
+                    check(modelLog.contains("(run total $0.0330)"), "token/cost totals aggregate across both passes");
+                    check(modelLog.contains("Quality report (draft):"), "draft quality report is logged");
+                    check(modelLog.contains("Quality report (final):"), "final quality report is logged");
+                    check(modelLog.contains("MODEL READY: Arcane Lantern"), "model-ready milestone is logged");
+                    check(modelLog.contains("Exported JavaBlocks bundle to"), "bundle export is logged");
+                    check(modelLog.contains("Added 'Arcane Lantern' to the Studio scene"), "automatic scene insertion is logged");
+                    Node generated = model.findNodeByName("Arcane Lantern");
+                    check(generated != null, "generated model root node was added to the edited scene");
+                    check("Arcane Lantern".equals(selectedName()), "inserted model root is selected");
+                    check(generated != null && generated.getChildCount() > 0, "generated model has material-group child meshes");
+                    check(generated != null && "modelcreator".equals(generated.getString("modelSource", "")), "generated model root carries modelcreator provenance");
+                    boolean childMeshesRegistered = generated != null;
+                    if (generated != null) {
+                        for (int i = 0; i < generated.getChildCount(); i++) {
+                            Node child = generated.getChild(i);
+                            String meshId = child.getString("mesh", "");
+                            if (meshId.isEmpty() || !renderer.meshes().has(meshId)) {
+                                childMeshesRegistered = false;
+                                break;
+                            }
+                        }
+                    }
+                    check(childMeshesRegistered, "every generated material mesh group is registered in the renderer");
+                    check(generated != null && renderer.meshes().has("arcane-lantern__glow"), "expected generated mesh id arcane-lantern__glow exists");
+                    Path exportDir = workspaceRoot.resolve("exports/arcane-lantern");
+                    check(Files.isRegularFile(exportDir.resolve("arcane-lantern.obj")), "exported OBJ exists");
+                    check(Files.isRegularFile(exportDir.resolve("arcane-lantern.mtl")), "exported MTL exists");
+                    check(Files.isRegularFile(exportDir.resolve("arcane-lantern.jbmodel.json")), "exported .jbmodel.json exists");
+                    check(Files.isRegularFile(exportDir.resolve("arcane-lantern.jbs")), "exported .jbs preview exists");
+                    check(Files.isRegularFile(workspaceRoot.resolve("models/arcane-lantern.model.json")), "generated recipe saved under its final slug");
+                    check(!Files.exists(workspaceRoot.resolve("models/arcane-lantern-hero-prop.model.json")), "temporary prompt-slug recipe was cleaned up after auto-rename");
+                    check(modelPanel.libraryEntryCount() == 2, "library refreshed with starter + generated model (count=" + modelPanel.libraryEntryCount() + ")");
+                    check(modelPanel.qualityText().contains("Quality score:"), "quality report panel is populated");
+                    check(modelPanel.selectedSlug() != null && modelPanel.selectedSlug().equals("arcane-lantern"), "generated model selected in library");
+                    check(!modelRunChip.isVisible(), "viewport running chip hides after completion");
+                    check(!modelPanel.generateButton().isDisabled() && !modelPanel.promptArea().isDisabled(), "controls re-enable after completion");
+                    check(modelPanel.cancelButton().isDisabled(), "Cancel button disables after completion");
+                    check(modelPanel.statusLabel().getText().toString().startsWith("Done -"), "status card shows completion: " + modelPanel.statusLabel().getText());
+                    check(toastHost.visibleCardCount() >= 1, "completion toast is shown");
+                    capture("journey_15_model_done");
+                    modelPanel.close();
+                    wait(2);
+                }
+                case 36 -> {
+                    check(!modelPanel.isOpen(), "Model AI window closes cleanly");
+                    check("Arcane Lantern".equals(selectedName()), "generated model remains selected after closing the panel");
+                    check(treeView.visibleRowCount() >= 1 + 1 + 2, "scene tree expanded the generated model path (rows=" + treeView.visibleRowCount() + ")");
+                    capture("journey_16_model_in_scene");
                     finish();
                 }
                 default -> finish();
@@ -360,5 +542,110 @@ public final class StudioUiJourney extends StudioApplication {
         } catch (Exception ignored) {
         }
         Gdx.app.exit();
+    }
+
+    /**
+     * In-process fake OpenCode client for the AI Model Creator journey. It streams incremental AI
+     * text snapshots, a tool_use event and token/cost step metadata over several seconds while
+     * writing a draft recipe and then a richer refined recipe to the requested target path, so the
+     * journey can observe live log updates and running indicators mid-generation.
+     */
+    static final class FakeStreamingModelClient implements OpenCodeClient {
+        private final Path workspaceRoot;
+        private final Pattern targetPattern;
+        private int pass;
+        private String session = "";
+
+        FakeStreamingModelClient(Path workspaceRoot) {
+            this.workspaceRoot = workspaceRoot;
+            this.targetPattern = Pattern.compile("(" + Pattern.quote(workspaceRoot.toString()) + "[^\\s]+\\.model\\.json)");
+        }
+
+        @Override
+        public boolean isAvailable() {
+            return true;
+        }
+
+        @Override
+        public void resetSession() {
+            session = "";
+        }
+
+        @Override
+        public String sessionId() {
+            return session;
+        }
+
+        @Override
+        public OpenCodeResult ask(String prompt) throws IOException, InterruptedException {
+            return ask(prompt, null);
+        }
+
+        @Override
+        public OpenCodeResult ask(String prompt, Consumer<AiStreamEvent> listener) throws IOException, InterruptedException {
+            Consumer<AiStreamEvent> sink = listener == null ? event -> { } : listener;
+            pass++;
+            session = "ses_fake_model_ui";
+            long start = System.nanoTime();
+            Path target = extractTarget(prompt);
+            sink.accept(AiStreamEvent.stepStart(session));
+            if (pass == 1) {
+                Thread.sleep(250);
+                sink.accept(AiStreamEvent.text(AiStreamEvent.Type.TEXT, "draft-1", "Drafting ", "Drafting ", session));
+                Thread.sleep(700);
+                sink.accept(AiStreamEvent.text(AiStreamEvent.Type.TEXT_DELTA, "draft-1",
+                        "Drafting the Arcane Lantern ", "the Arcane Lantern ", session));
+                // Hold the partial stream long enough for the journey to inspect the live log and capture a screenshot.
+                Thread.sleep(700);
+                sink.accept(AiStreamEvent.heartbeat("Still waiting for OpenCode... 10s elapsed (no new output for 10s; the model is still working)", session));
+                Thread.sleep(1200);
+                sink.accept(AiStreamEvent.heartbeat("Still waiting for OpenCode... 20s elapsed (no new output for 20s; the model is still working)", session));
+                Thread.sleep(1200);
+                writeRecipe(target, draftRecipe());
+                sink.accept(AiStreamEvent.text(AiStreamEvent.Type.TEXT_DELTA, "draft-1",
+                        "Drafting the Arcane Lantern hero prop with layered runes and a glowing core.",
+                        "hero prop with layered runes and a glowing core.", session));
+                sink.accept(AiStreamEvent.tool("tool-1", "write", "completed", "write - " + target, session));
+                sink.accept(AiStreamEvent.stepFinish(session, "stop", 120, 45, 30, 0.012));
+                return new OpenCodeResult(true,
+                        "Drafting the Arcane Lantern hero prop with layered runes and a glowing core.",
+                        "fake-draft", session, null, elapsedMs(start), 0.012, 0);
+            }
+            Thread.sleep(400);
+            sink.accept(AiStreamEvent.text(AiStreamEvent.Type.TEXT, "refine-1", "Art-director review: ",
+                    "Art-director review: ", session));
+            Thread.sleep(1500);
+            sink.accept(AiStreamEvent.text(AiStreamEvent.Type.TEXT_DELTA, "refine-1",
+                    "Art-director review: adding layered gold filigree, brighter crystal glow and extra trim.",
+                    "adding layered gold filigree, brighter crystal glow and extra trim.", session));
+            writeRecipe(target, StarterRecipes.showcase("Arcane Lantern"));
+            sink.accept(AiStreamEvent.tool("tool-2", "write", "completed", "write - " + target, session));
+            sink.accept(AiStreamEvent.stepFinish(session, "stop", 240, 60, 20, 0.021));
+            return new OpenCodeResult(true,
+                    "Art-director review: adding layered gold filigree, brighter crystal glow and extra trim.",
+                    "fake-refine", session, null, elapsedMs(start), 0.021, 0);
+        }
+
+        private ModelRecipe draftRecipe() {
+            return new ModelRecipe("Arcane Lantern", "Draft lantern with base and glowing core.", java.util.Map.of(),
+                    List.of(
+                            Part.of("base", new Shape.Cylinder(0.35f, 0.42f, 0.18f, 24), "gold").at(0f, 0.09f, 0f),
+                            Part.of("core", new Shape.Sphere(0.22f, 16, 24), "neon_cyan").at(0f, 0.55f, 0f)));
+        }
+
+        private Path extractTarget(String prompt) {
+            Matcher matcher = targetPattern.matcher(prompt);
+            if (matcher.find()) return Path.of(matcher.group(1));
+            throw new IllegalStateException("Could not find target recipe path in prompt");
+        }
+
+        private static void writeRecipe(Path target, ModelRecipe recipe) throws IOException {
+            Files.createDirectories(target.getParent());
+            Files.writeString(target, ModelRecipeJson.writePretty(recipe), StandardCharsets.UTF_8);
+        }
+
+        private static long elapsedMs(long startNanos) {
+            return (System.nanoTime() - startNanos) / 1_000_000L;
+        }
     }
 }

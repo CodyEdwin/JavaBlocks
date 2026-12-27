@@ -7,6 +7,7 @@ import com.badlogic.gdx.scenes.scene2d.ui.ImageButton;
 import com.badlogic.gdx.scenes.scene2d.ui.ImageTextButton;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
 import com.badlogic.gdx.scenes.scene2d.ui.List;
+import com.badlogic.gdx.scenes.scene2d.ui.ProgressBar;
 import com.badlogic.gdx.scenes.scene2d.ui.ScrollPane;
 import com.badlogic.gdx.scenes.scene2d.ui.SelectBox;
 import com.badlogic.gdx.scenes.scene2d.ui.Slider;
@@ -48,7 +49,8 @@ public final class UiSkinBuilder {
             "field-disabled", "search", "search-focused", "compact", "compact-focused", "console-field",
             "console-field-focused", "scroll-track-v", "scroll-knob-v", "scroll-track-h", "scroll-knob-h",
             "pill-neutral", "pill-accent", "pill-success", "pill-warning", "pill-danger", "pill-info",
-            "pill-muted", "toast", "toast-info", "toast-success", "toast-warning", "toast-error"
+            "pill-muted", "toast", "toast-info", "toast-success", "toast-warning", "toast-error",
+            "progress-track", "progress-fill"
     };
 
     private static final Color CLEAR = new Color(0f, 0f, 0f, 0f);
@@ -128,6 +130,8 @@ public final class UiSkinBuilder {
         panel("row-selected", p.selection, p.selectionBorder, theme.radiusSmall, 1, 0, 0);
         panel("row-hover", p.surfaceHover, p.surfaceHover, theme.radiusSmall, 1, 0, 0);
         panel("kbd", p.background, p.borderStrong, 5, 1, 6, 2);
+        panel("progress-track", p.background, p.border, 4, 1, 0, 0);
+        panel("progress-fill", p.accent, p.accentHover, 4, 1, 0, 0);
 
         panel("field", p.background, p.border, 7, 1, 10, 6);
         panel("field-focused", p.background, p.accentOnSurface, 7, 1, 10, 6);
@@ -397,5 +401,10 @@ public final class UiSkinBuilder {
         slider.knobBefore = fill;
         slider.knob = knob;
         skin.add("default", slider, Slider.SliderStyle.class);
+
+        ProgressBar.ProgressBarStyle progress = new ProgressBar.ProgressBarStyle();
+        progress.background = skin.getDrawable("progress-track");
+        progress.knobBefore = skin.getDrawable("progress-fill");
+        skin.add("default", progress, ProgressBar.ProgressBarStyle.class);
     }
 }

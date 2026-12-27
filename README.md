@@ -27,12 +27,17 @@ cd JavaBlocks
 # Build every module (jars, application distributions)
 ./gradlew build
 
+# Convenience launcher (builds distributions on first use)
+./run.sh                              # Studio
+./run.sh model ai "an arcane crystal lantern with a glowing core" --name "Arcane Lantern" --export
+./run.sh model doctor                 # check Java, workspace and OpenCode CLI availability
+
 # Run the interactive PBR showcase (arrow keys orbit, +/- zoom, Space auto-orbit, Esc quits)
 ./gradlew :client-desktop:run --args="demo"
 
 # Run JavaBlocks Studio (live 3D viewport, searchable scene tree, collapsible inspector with
 # material chips, coloured console, status bar, toasts, Ctrl+K command palette, light/dark theme,
-# play mode and AI panel). Window size automatically fits the current screen.
+# play mode, AI panel and the AI Model Creator). Window size automatically fits the current screen.
 ./gradlew :client-desktop:run --args="studio"
 
 # Run the scripted Studio UI journey (real Scene2D input events, assertions and screenshots)
@@ -70,6 +75,23 @@ The OpenCode integration uses the **locally installed, already-authenticated `op
 
 `jb new` writes `opencode.json`, `AGENTS.md` and `.opencode/skills/javablocks/SKILL.md` into the project. In **Studio**, click **AI Help** to open the AI Game Builder window. It streams your request with the current `.jbs` scene as context, runs OpenCode asynchronously in the project directory and displays the answer. `/new <prompt>` starts a fresh OpenCode session. See [docs/OPENCODE_INTEGRATION.md](docs/OPENCODE_INTEGRATION.md).
 
+### Generate a 3D model from a prompt
+
+JavaBlocks also integrates **ModelCreator**: the AI writes a declarative model recipe, JavaBlocks compiles real geometry, scores it against an AAA quality rubric (with an optional critique/refine pass), exports a JavaBlocks bundle and inserts the model into the live Studio scene — while a streaming activity log shows every AI message, tool call, phase and step token/cost next to a running indicator.
+
+```bash
+# CLI: generate, score, export (streams live [ai]/[tool]/[step]/[wait]/[model] progress)
+./run.sh model ai "a bronze steampunk lantern with a glowing blue core" --name "Steampunk Lantern" --export
+./run.sh model list --workspace .
+./run.sh model build models/steampunk-lantern.model.json
+./run.sh model doctor
+
+# MCP stdio server for interactive OpenCode sessions
+./run.sh mcp --workspace .
+```
+
+In Studio click **Model AI** (or `Ctrl+K` → **Open AI Model Creator**), describe the model and press **Generate Model with AI**. Reasoning models can take several minutes per pass; the log shows OpenCode events as they arrive plus a 10-second heartbeat while the model is quiet, and **Cancel** stops the run. Artifacts land in `models/<slug>.model.json` and `exports/<slug>/` (OBJ, MTL, `.jbmodel.json`, `.jbs`), and the model is inserted undoably into the scene. Leaving the Model field blank uses your local OpenCode default model. Full guide: [docs/MODEL_CREATOR.md](docs/MODEL_CREATOR.md).
+
 ---
 
 ## Modules
@@ -81,12 +103,13 @@ The OpenCode integration uses the **locally installed, already-authenticated `op
 | `plugins` | Permissioned plugin sandbox, namespaced commands/panels/events, rollback on failure, `ServiceLoader` discovery and a sample tutorial plugin |
 | `opencode` | OpenCode CLI client (`opencode run --format json`), NDJSON event parser, session continuation, prompt builder, project scaffolding (`opencode.json`, `AGENTS.md`, skill) |
 | `ui` | Procedural design system: `UiPalette`/`UiTheme` tokens (dark default, high-contrast, light), generated icons/rounded nine-patch drawables, `UiSkinBuilder`, styled components, tree view, collapsible sections, status bar, toasts, command palette, dialogs |
+| `modelcreator` | AI 3D model creator: recipe DSL + validation/schema, procedural mesh compiler, AAA quality analyzer, JavaBlocks OBJ/MTL/`.jbmodel.json`/`.jbs` exporters, streaming OpenCode client (`AiStreamEvent`, `ModelGenerationListener`), workspace/library/generation services, MCP stdio server and `modelcreator` CLI |
 | `marketplace` | H2 persistence, PBKDF2 auth/sessions/roles, JavaBucks wallet/ledger with 70/30 revenue split, catalog/search/recommendations, buyer ratings, moderation queue + text policy + duplicate fingerprinting, friends/messages/parties, AES-GCM cloud saves, analytics summaries |
 | `server` | JDK HttpServer REST API over the marketplace services, demo seed data, runnable backend |
-| `editor` | Undoable `EditorModel` (hierarchy, inspector, console, isolated play sessions, profiler), LWJGL3 **Studio** built on the `ui` design system with live 3D preview and AI panel, `StudioWindow` screen-fitting window sizing, and `Lwjgl3GamepadBackend` (GLFW Xbox standard gamepad mapping) |
+| `editor` | Undoable `EditorModel` (hierarchy, inspector, console, isolated play sessions, profiler), LWJGL3 **Studio** built on the `ui` design system with live 3D preview, AI panel, AI Model Creator window and `ModelSceneInstaller`, `StudioWindow` screen-fitting window sizing, and `Lwjgl3GamepadBackend` (GLFW Xbox standard gamepad mapping) |
 | `client-desktop` | Runnable desktop launcher: Studio and the interactive Neon Plaza PBR demo |
 | `client-android`, `client-ios`, `client-html` | Pure-Java platform adapters (touch controls, Game Center/haptic hooks, WebSocket URL derivation) and honest export profiles for unavailable SDK toolchains |
-| `tools` | `jb` CLI: project scaffolding, scene validation, AI prompts, export staging, plugin listing |
+| `tools` | `jb` CLI: project scaffolding, scene validation, AI prompts, `jb model ...` AI model creator commands, export staging, plugin listing |
 | `benchmarks` | Nine deterministic throughput/correctness benchmarks with Markdown report |
 
 Dependency graph and internals: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
@@ -176,11 +199,11 @@ JB Script supports variables, functions/recursion, if/elif/else, while, for-in, 
 
 Studio is rebuilt on the in-house **`ui` design system** (`com.javablocks.ui`) and ships dark mode by
 default with a runtime **light mode** toggle (toolbar sun/moon button or command palette). Everything
-is generated at runtime — rounded panels, 32 icons, checkboxes, scrollbars — with no external image
+is generated at runtime — rounded panels, 33 icons, checkboxes, scrollbars — with no external image
 or font assets.
 
-- **Branded toolbar** with grouped icon + text actions: New, Save, Undo/Redo, AI Help, Play/Pause/Stop,
-  command palette, theme toggle and help.
+- **Branded toolbar** with grouped icon + text actions: New, Save, Undo/Redo, AI Help, Model AI,
+  Play/Pause/Stop, command palette, theme toggle and help.
 - **Searchable scene tree** with type icons, count badges, selection highlights, chevron
   expand/collapse and full keyboard navigation (arrows + Enter).
 - **Collapsible inspector cards**: Node (name, visible toggle), Transform (compact Position /
@@ -202,14 +225,24 @@ or font assets.
   `Ctrl+Shift+Z`) undo/redo, `Ctrl+I` AI panel, `F1` help dialog, `Delete` delete node.
 - **Themed AI Game Builder window** wired to OpenCode with prompt placeholder, auto-approve option,
   status line, async request handling, response scroller and toast/console feedback.
+- **AI Model Creator window** (`Model AI` toolbar button or command palette **Open AI Model
+  Creator**): prompt/name/model fields (blank model = the local OpenCode default model), AAA
+  critique+refine toggle, animated running spinner + phase label + progress bar + elapsed time +
+  token/cost totals, a **Cancel** button that kills the running OpenCode process, a colour-coded
+  streaming live log of every AI message/reasoning chunk, tool call, step token/cost, retry, error,
+  heartbeat wait tick and quality/save/export milestone, plus a model library, quality report and
+  **Add Selected to Scene**. Generated models are auto-exported to `exports/<slug>/`, registered as
+  `MeshData` groups + PBR materials and inserted undoably into the live scene. Previously exported
+  bundles are registered at Studio startup. See [docs/MODEL_CREATOR.md](docs/MODEL_CREATOR.md).
 - **Play mode** runs an **isolated clone** of the scene and executes attached JB Scripts; editing is
   locked while playing. Plugins are loaded through `ServiceLoader`.
 - **Fits the screen**: `StudioWindow` clamps the initial size to the usable desktop area (e.g.
   1440×801 client area on a 1600×900 display, smaller on 768p/720p laptops) and the console height
   adapts to window height.
 - Headless `EditorModel` is fully tested; the UI library has GL-free model/theme/mask tests and
-  Studio has an end-to-end scripted UI journey (`./gradlew :client-desktop:uiJourney`) covering 74
-  assertions plus screenshots. See [docs/UI_GUIDE.md](docs/UI_GUIDE.md).
+  Studio has an end-to-end scripted UI journey (`./gradlew :client-desktop:uiJourney`) covering 132
+  assertions (including a fake streaming AI model generation) and 16 screenshots. See
+  [docs/UI_GUIDE.md](docs/UI_GUIDE.md).
 
 ### Marketplace, economy, social and backend API
 
@@ -229,7 +262,8 @@ Run `./gradlew :server:run`, then log in with demo users `admin`, `creator`, `pl
 - OBJ (including quads/negative indices), PNG/JPEG metadata, PNG encoding, procedural textures (checker, grid, bricks, noise, radial, marble), atlas packing with padding/bounds guarantees.
 - Resource versions, checksums, dependency graph, topological load order, cycle/missing-dependency errors, rollback and hot-reload events (successful reload invalidates dependents; failed reload preserves the previous asset).
 - Controlled plugins with per-plugin permissions and failure rollback; the sample `SampleTutorialPlugin` registers a greeting command and welcome panel.
-- `jb new`, `jb validate`, `jb ai`, `jb export`, `jb plugins`.
+- `jb new`, `jb validate`, `jb ai`, `jb model ...` (AI 3D model creator: `ai`/`generate`, `list`,
+  `build`, `export`, `schema`, `doctor`, `new`, `mcp`), `jb export`, `jb plugins`, `jb version`.
 
 ---
 
@@ -239,6 +273,7 @@ Run `./gradlew :server:run`, then log in with demo users `admin`, `creator`, `pl
 - [Phased build guide (phases 1–5, code examples)](docs/PHASES.md)
 - [Tutorials for beginners](docs/TUTORIALS.md)
 - [OpenCode AI integration](docs/OPENCODE_INTEGRATION.md)
+- [AI Model Creator (ModelCreator integration)](docs/MODEL_CREATOR.md)
 - [UI library and design system guide](docs/UI_GUIDE.md)
 - [Xbox One controller support](docs/CONTROLLER_SUPPORT.md)
 - [Verification record](docs/VERIFICATION.md)
@@ -252,10 +287,11 @@ Run `./gradlew :server:run`, then log in with demo users `admin`, `creator`, `pl
 - core: math/signals/nodes/ECS/serialization, render pipeline logic, Box2D + custom 3D physics, audio, input, real TCP multiplayer, JB Script, A*/FSM/behavior trees, procedural terrain/erosion/scatter;
 - assets and plugins: importer/encoder/atlas/versioning/hot reload, ServiceLoader sample plugin, sandbox/rollback;
 - opencode: NDJSON parsing, session continuation, failure/timeout/missing binary, scaffold and prompt context with a fake executable;
+- modelcreator: recipe format/validation/schema, mesh compiler + quality analyzer, JavaBlocks exporters, MCP stdio server, OpenCode streaming/phase events (incl. heartbeat and cancellation of quiet runs), workspace/generation services, CLI streaming log + `--json` separation (11 suites, 57 tests);
 - marketplace/server: H2 services and full REST round-trip (auth → listing → moderation → purchase → rating → social → cloud save → analytics);
-- ui: palette contrast for dark/high-contrast/light, WCAG math, all 32 icon masks, rounded/outline masks, rounded pixmap pixels, tree expand/collapse/filter/selection/navigation, toast expiry/capacity/dismissal, command palette fuzzy ranking/navigation/execution/validation;
-- editor: undo/redo, inspector, console, isolated play mode, plugin scripts, Studio theme normalization and screen-fitting window bounds;
-- clients/tools/benchmarks: touch controls, WebSocket URLs, CLI scaffolding/export/AI with stub clients, benchmark correctness; `:client-desktop:uiJourney` drives Studio through real Scene2D mouse/key events and captures screenshots.
+- ui: palette contrast for dark/high-contrast/light, WCAG math, all 33 icon masks, rounded/outline masks, rounded pixmap pixels, tree expand/collapse/filter/selection/navigation, toast expiry/capacity/dismissal, command palette fuzzy ranking/navigation/execution/validation;
+- editor: undo/redo, inspector, console, isolated play mode, plugin scripts, `ModelSceneInstaller` (mesh/material registration, PBR mapping, node tree, bundle loading), Studio theme normalization and screen-fitting window bounds;
+- clients/tools/benchmarks: touch controls, WebSocket URLs, CLI scaffolding/export/AI with stub clients, `jb model` delegation/streaming, benchmark correctness; `:client-desktop:uiJourney` drives Studio through real Scene2D mouse/key events — including a fake streaming model generation, live log/indicator checks, auto-export and scene insertion — and captures screenshots.
 
 ## License
 

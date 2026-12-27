@@ -13,6 +13,7 @@ dependencies {
     implementation project(':marketplace')
     implementation project(':server')
     implementation project(':editor')
+    implementation project(':modelcreator')
     implementation project(':client-android')
     implementation project(':client-ios')
     implementation project(':client-html')

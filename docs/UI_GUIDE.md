@@ -24,7 +24,7 @@ the dependency graph.
    connection, theme switches and AI results update the coloured status bar **and** raise a toast.
 4. **Accessible contrast by construction.** Token pairs are checked against WCAG AA at build/test
    time (`UiTheme.contrastFailures()`); all three palettes (dark, dark high-contrast, light) pass.
-5. **Generated, portable visuals.** Rounded nine-patches, pills, checkboxes, scrollbars and 32 icons
+5. **Generated, portable visuals.** Rounded nine-patches, pills, checkboxes, scrollbars and 33 icons
    are rasterised from alpha masks and tinted from tokens (`UiIconMasks`, `UiRoundedMask`,
    `UiDrawables`). Nothing needs to be shipped as binary art.
 6. **Dark by default, light on demand.** `UiTheme.studioDark()` is the default for Studio. Light
@@ -172,13 +172,13 @@ disposed with the skin.
 
 ### 4.1 Icons (`UiIconMasks`)
 
-32 monochrome icons are defined as vector-like signed shape combinators on a 24×24 grid and
+33 monochrome icons are defined as vector-like signed shape combinators on a 24×24 grid and
 rasterised with 3×3 supersampling to any square pixel size:
 
 ```
 cube, sphere, folder, layers, play, pause, stop, plus, trash, save, undo, redo,
 sparkles, terminal, controller, search, settings, eye, chevronDown, chevronRight,
-close, check, warning, info, refresh, scene, code, camera, light, dot, sun, moon
+close, check, warning, info, refresh, scene, code, camera, light, dot, sun, moon, loader
 ```
 
 ```java
@@ -190,8 +190,10 @@ String ascii = UiIconMasks.preview("check", 16);    // '#' / '.' test preview
 
 `UiSkinBuilder` turns every icon into a white alpha texture registered as `icon-<name>` (18 px
 minimum display size). Components tint it with `.tint(color)` (`UiComponents.iconDrawable`) or by
-setting an `Image`'s colour. Adding an icon means adding its name to `UiIconMasks.names()` and a
-`case` in `shape(String)` returning a `Shape`.
+setting an `Image`'s colour. It also registers a `ProgressBarStyle "default"` built from the
+`progress-track`/`progress-fill` nine-patches (used by the Model AI running indicator). Adding an
+icon means adding its name to `UiIconMasks.names()` and a `case` in `shape(String)` returning a
+`Shape`.
 
 ### 4.2 Rounded masks and nine-patches (`UiRoundedMask`, `UiDrawables`)
 
@@ -449,17 +451,18 @@ input layer and `LibGdxSceneRenderer` behaviour intact.
 
 | Region | Implementation |
 |---|---|
-| Toolbar | Brand mark (`brand-logo` + cube icon), scene chip, grouped `New`/`Save`, undo/redo icon buttons, `AI Help`, playback group (`Play` primary, `Pause`, `Stop`), palette/theme/help icon buttons with tooltips |
-| Scene panel | `UiTreeView` with live search, node-type icons (scene/folder/cube/sphere/layers/light/code/dot) and count badges; `Cube`, `Sphere` and delete buttons below |
-| Viewport | Live PBR preview with translucent overlay: `EDIT MODE`/`PLAYING`/`PAUSED` pill, camera hint chip, `Reset View`, `Ctrl+K`/`F1` hint chip |
+| Toolbar | Brand mark (`brand-logo` + cube icon), scene chip, grouped `New`/`Save`, undo/redo icon buttons, `AI Help`, `Model AI`, playback group (`Play` primary, `Pause`, `Stop`), palette/theme/help icon buttons with tooltips |
+| Scene panel | `UiTreeView` with live search, node-type icons (scene/folder/cube/sphere/layers/light/code/dot/model) and count badges; `Cube`, `Sphere` and delete buttons below |
+| Viewport | Live PBR preview with translucent overlay: `EDIT MODE`/`PLAYING`/`PAUSED` pill, camera hint chip, `Reset View`, `Ctrl+K`/`F1` hint chip, and a `MODEL AI` running chip (spinner + phase + elapsed) while a model generation is in flight |
 | Inspector | Selection card + `UiCollapsibleSection` cards: `Node` (collapsed by default: name, visible), `Transform` (expanded: horizontal Position/Rotation/Scale rows), `Appearance` (expanded: 8 material chips, material name field), `Details` (collapsed: scene/render stats); sticky `Apply Changes` + revert buttons |
 | Console | Coloured per-level lines, output filter field, `Clear`, command input with history (`Up`/`Down`) and Enter submit |
-| Status bar | `UiStatusBar` with tone-coloured status message, scene stats, FPS pill, controller pill and mode pill |
-| Overlays | Bottom-left `UiToastHost`, `UiCommandPaletteOverlay`, shortcut `UiDialogs.message`, themed floating AI window with custom placeholder, status line and response scroller |
+| Status bar | `UiStatusBar` with tone-coloured status message (including `Model AI: <phase> (<elapsed>s)` while generating), scene stats, FPS pill, controller pill and mode pill |
+| Overlays | Bottom-left `UiToastHost`, `UiCommandPaletteOverlay`, shortcut `UiDialogs.message`, themed floating AI Game Builder window, and the theme-fitting **AI Model Creator** window (`ModelCreatorPanel`: prompt/name/model/AAA-refine controls, Generate + Cancel buttons, animated loader + progress bar + elapsed/token/cost indicator, live streaming activity log with heartbeat wait ticks, model library, quality report) |
 
 Runtime light/dark switching (`toggleThemeFromUi` → `applyTheme`) disposes and rebuilds the stage and
 skin from the new `UiTheme`, then restores selection, tree expansion, edited model state, console
-history and the AI window if it was open.
+history, the AI window and the Model AI window if they were open. Switching is deferred with a
+warning toast while a model generation is running so the live log is preserved.
 
 | Shortcut | Action |
 |---|---|
@@ -468,6 +471,7 @@ history and the AI window if it was open.
 | `Ctrl+N` | New scene |
 | `Ctrl+Z` / `Ctrl+Shift+Z` or `Ctrl+Y` | Undo / redo |
 | `Ctrl+I` | Toggle AI Game Builder |
+| `Esc` | Close the focused floating AI / Model AI window |
 | `F1` | Keyboard shortcut & controller reference |
 | `Delete` | Delete selected node (when a text field is not focused) |
 | `Enter` | Apply inspector field / run console command |
@@ -487,6 +491,10 @@ desktop):
 | Light mode | [images/studio-light.png](images/studio-light.png) |
 | Command palette | [images/studio-palette.png](images/studio-palette.png) |
 | AI Game Builder window | [images/studio-ai.png](images/studio-ai.png) |
+| AI Model Creator window (idle, 1440×801) | [images/model-creator.png](images/model-creator.png) |
+| AI Model Creator running with streamed log | [images/model-creator-streaming.png](images/model-creator-streaming.png) |
+| AI Model Creator completed with quality report | [images/model-creator-done.png](images/model-creator-done.png) |
+| Generated model inserted into the scene | [images/model-creator-scene.png](images/model-creator-scene.png) |
 | Shortcut / controller help dialog | [images/studio-help.png](images/studio-help.png) |
 
 ### Window sizing
@@ -509,7 +517,10 @@ clamped to the screen).
 | `javablocks.studio.screenshotFrame=N` | Capture frame (default `min(18, maxFrames)`) |
 | `javablocks.studio.theme=dark\|light\|contrast` | Initial theme |
 | `javablocks.studio.select=<node>` | Select a node after startup |
-| `javablocks.studio.open=palette\|ai\|help` | Open an overlay/dialog on frame 3 |
+| `javablocks.studio.open=palette\|ai\|help\|model` | Open an overlay/dialog/Model AI window on frame 3 (`model`, `model-ai`, `modelcreator` accepted) |
+| `javablocks.modelWorkspace=<dir>` | Model workspace root for AI Model Creator (`models/`, `exports/`); default process cwd |
+| `javablocks.opencode.bin=<path>` | OpenCode executable for Studio Model AI (also `JAVABLOCKS_OPENCODE_BIN` / `MODELCREATOR_OPENCODE_BIN`) |
+| `javablocks.model.timeoutSeconds=<n>` | Model AI generation timeout per OpenCode call (default 1800 = 30 min) |
 
 Scripted end-to-end verification:
 
@@ -524,9 +535,15 @@ xvfb-run -a -s "-screen 0 1440x900x24" env LIBGL_ALWAYS_SOFTWARE=1 ./gradlew :cl
 `StudioUiJourney` (client-desktop test source) drives the real app through: initial state,
 tree row click, keyboard navigation, chevron collapse/expand, command palette typing + Enter,
 toolbar undo, material chip + Apply, inspector section collapse/expand, runtime light/dark switch,
-console input, Play/Pause/Stop, AI window open/type/Escape, F1 help dialog + Escape, and
-`Ctrl+Z/Y/K/S/N` shortcuts; it writes `journey-report.txt` and 13 screenshots to
-`client-desktop/build/ui-journey/`. Latest recorded run: **74/74 assertions passed**.
+console input, Play/Pause/Stop, AI window open/type/Escape, F1 help dialog + Escape,
+`Ctrl+Z/Y/K/S/N` shortcuts, and the AI Model Creator flow (startup registration of a pre-exported
+bundle, toolbar Model AI button, library listing, prompt typing, a fake streaming OpenCode client
+with incremental text deltas/tool/step events, RUNNING pill/spinner/progress/status-bar/viewport
+chip assertions mid-run, completion with quality report, auto-exported files, inserted + selected
+node tree and registered meshes, and the rendered model after closing the panel); it writes
+`journey-report.txt` and 16 screenshots to `client-desktop/build/ui-journey/`. Latest recorded run:
+**132/132 assertions passed**. See [MODEL_CREATOR.md](MODEL_CREATOR.md) for the ModelCreator
+architecture, streaming events and CLI/MCP.
 
 ---
 

@@ -56,6 +56,7 @@ public final class CliProcessor {
                 case "validate" -> cmdValidate(args);
                 case "ai" -> cmdAi(args);
                 case "export" -> cmdExport(args);
+                case "model" -> cmdModel(args);
                 case "plugins" -> cmdPlugins();
                 default -> {
                     err.println("Unknown command: " + args[0]);
@@ -257,17 +258,31 @@ public final class CliProcessor {
         return 0;
     }
 
+    /**
+     * AI 3D Model Creator commands ({@code jb model ...}) delegated to the shared modelcreator CLI:
+     * {@code ai|generate}, {@code list}, {@code build}, {@code export}, {@code schema}, {@code doctor},
+     * {@code new}, {@code mcp}. Run {@code jb model help} for all options.
+     */
+    private int cmdModel(String[] args) {
+        String[] sub = java.util.Arrays.copyOfRange(args, 1, args.length);
+        return new com.javablocks.modelcreator.cli.CliProcessor(out, err).run(sub);
+    }
+
     private static void printUsage(PrintStream stream) {
         stream.println("""
-                JavaBlocks CLI 0.1.0 - create, validate, export and AI-build games
+                JavaBlocks CLI 0.1.0 - create, validate, export and AI-build games and 3D models
                 Usage:
                   jb new <directory> [--name <name>] [--force]
                   jb validate <scene.jbs>
                   jb ai <projectDir> <prompt...> [--no-auto] [--model provider/model] [--agent name] [--timeout seconds]
+                  jb model ai|generate "<prompt>" [--workspace <dir>] [--name <name>] [--model provider/model]
+                           [--single-pass] [--export] [--json] [--bin <opencode>] [--timeout seconds]
+                  jb model list|build|export|schema|doctor|new|mcp [options]   (see: jb model help)
                   jb export <desktop|android|ios|html> <projectDir> [--out <dir>]
                   jb plugins
                   jb version
                 AI inference uses your locally authenticated OpenCode CLI (OpenCode Go subscription); no API keys are stored.
+                Model generation streams live AI text, tool calls and step token/cost progress while it runs.
                 """);
     }
 }

@@ -25,7 +25,7 @@ public final class StudioLauncher {
         config.setWindowedMode(bounds.width(), bounds.height());
         if (bounds.x() >= 0 && bounds.y() >= 0) config.setWindowPosition(bounds.x(), bounds.y());
         // Keep enough width for the full toolbar; never exceed the fitted window on tiny screens.
-        config.setWindowSizeLimits(Math.min(1180, bounds.width()), Math.min(600, bounds.height()), -1, -1);
+        config.setWindowSizeLimits(Math.min(1248, bounds.width()), Math.min(600, bounds.height()), -1, -1);
         config.setResizable(true);
         config.useVsync(true);
         config.setForegroundFPS(60);

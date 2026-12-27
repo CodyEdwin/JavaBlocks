@@ -29,7 +29,7 @@
                          └────────────────┘
 ```
 
-`core` is the hub. `assets`, `plugins`, `opencode` and `ui` extend it; `editor` composes assets/plugins/opencode plus the `ui` design system; `marketplace` owns domain and persistence, and `server` exposes it over HTTP. `tools` wires every layer for the `jb` CLI. Client modules are intentionally thin: desktop launches real applications, while Android/iOS/HTML contain pure-Java platform logic and metadata because their external SDKs are not available in this build environment.
+`core` is the hub. `assets`, `plugins`, `opencode` and `ui` extend it; `modelcreator` builds on `core`/LibGDX JSON for the AI 3D model pipeline; `editor` composes assets/plugins/opencode/modelcreator plus the `ui` design system; `marketplace` owns domain and persistence, and `server` exposes it over HTTP. `tools` wires every layer for the `jb` CLI (including `jb model ...` delegating to `modelcreator.cli`). Client modules are intentionally thin: desktop launches real applications, while Android/iOS/HTML contain pure-Java platform logic and metadata because their external SDKs are not available in this build environment.
 
 ## 2. Core runtime
 
@@ -216,12 +216,54 @@ OpenCodeClient (interface) ──► OpenCodeCliClient
 
 No API keys are stored. The first call starts a session; the returned `sessionID` is passed via `--session` on follow-ups so the AI retains project context. `OpenCodeWorkspace.scaffold` installs `opencode.json`, `AGENTS.md` and the `javablocks` skill into new projects.
 
-## 12. UI design system (`ui`)
+## 12. AI Model Creator (`modelcreator` + Studio)
+
+The standalone ModelCreator project was ported into one JavaBlocks module `:modelcreator`
+(`com.javablocks.modelcreator.{format,mesh,javablocks,opencode,workspace,mcp,cli}`); the standalone
+desktop/render modules were replaced by Studio's PBR viewport and `ModelSceneInstaller`. Full guide:
+[MODEL_CREATOR.md](MODEL_CREATOR.md).
+
+```
+Studio ModelCreatorPanel / jb model ai / MCP tools
+   │ ModelGenerationService(workspace, OpenCodeClient, refine) + ModelGenerationListener
+   ▼
+ModelAiGenerator ──► OpenCodeCliClient ──► ProcessBuilder: opencode run --format json --auto [--model] <prompt>
+   │                    │ line-by-line NDJSON parser (OpenCodeStreamParser)
+   │                    ▼
+   │   AiStreamEvent: STEP_START │ TEXT/TEXT_DELTA │ REASONING/REASONING_DELTA │ TOOL │
+   │                   STEP_FINISH(tokens,cost) │ RETRY │ ERROR │ RAW
+   │   + listener phases: preparing → drafting → validating-draft → (refining → validating-refine) → finalizing | failed
+   ▼
+ModelRecipe JSON (format: validate, 9 shapes, PBR materials, schema)
+   ▼
+MeshBuilder (mesh: interleaved position/normal/uv, material groups, bounds) ──► ModelQualityAnalyzer (score/grade/warnings)
+   ▼
+ModelWorkspace: models/<slug>.model.json   +   exports/<slug>/{<slug>.obj, .mtl, .jbmodel.json, .jbs}
+   ▼
+Studio ModelSceneInstaller: register MeshData groups (<slug>__<material>) + PBR materials
+   ──► EditorModel.addNode(root with provenance props + material children) → undoable, rendered live
+```
+
+- **Streaming pipeline:** `OpenCodeClient.ask(prompt, Consumer<AiStreamEvent>)` keeps legacy
+  `ask(prompt)` intact and adds `cancel()`. `ModelGenerationListener` receives phases with progress,
+  streamed AI events (plus client-side 10 s `HEARTBEAT` ticks while OpenCode is quiet), info/warnings,
+  quality reports, saved recipe paths and a single `onComplete(result)`. Studio marshals callbacks
+  to the GL thread via a queue ticked each frame and its Cancel button terminates the OpenCode child
+  process; the CLI prints events directly (`--json` routes the stream to stderr). Default per-call
+  timeout is 1800 s because reasoning models can take minutes to write a complete recipe.
+- **Workspace:** `models/` + `exports/` under the process working directory (overridable with
+  `-Djavablocks.modelWorkspace` / `--workspace`). Exported `.jbmodel.json` bundles are registered at
+  Studio startup so saved scenes re-render.
+- **MCP / CLI:** `McpServer` exposes `recipe_schema`, `list_models`, `get_model`, `create_model`,
+  `export_model` over stdio JSON-RPC 2.0. `jb model ...` delegates to `modelcreator.cli.CliProcessor`
+  (`ai|generate`, `list`, `build`, `export`, `schema`, `doctor`, `new`, `mcp`).
+
+## 13. UI design system (`ui`)
 
 ```
 UiTheme (name, dark flag, metrics, typography scales)
   └─ UiPalette (semantic colour roles: canvas/background/surface/…/accentOnSurface/status colours)
-UiIconMasks (32 anti-aliased icons on a 24-grid)      UiRoundedMask (rounded / outline alpha masks)
+UiIconMasks (33 anti-aliased icons on a 24-grid)      UiRoundedMask (rounded / outline alpha masks)
         │                                                      │
         └──────────────► UiDrawables (nine-patch panels, checkboxes, icon textures, 1×1 white) ◄─┘
                                   │
@@ -249,10 +291,19 @@ UiIconMasks (32 anti-aliased icons on a 24-grid)      UiRoundedMask (rounded / o
   `UiCommandPaletteOverlay`, `UiDialogs`) are verified by the scripted Studio UI journey.
 - **Studio layout (`StudioApplication`):** a fill-parent root table holds a rounded toolbar, a main
   row (scene panel → live 3D viewport with overlay cells → collapsible inspector), a coloured console
-  panel and a status bar. Toasts, the command palette overlay, dialogs and the floating AI window
-  are stage-level actors above the root. Dark mode is the default; switching themes disposes the
-  stage/skin, rebuilds from the new `UiTheme`, re-applies tree expansion/selection and preserves the
-  edited `EditorModel`.
+  panel and a status bar. Toasts, the command palette overlay, dialogs, the AI Game Builder window
+  and the AI Model Creator window (`ModelCreatorPanel`) are stage-level actors above the root. Dark
+  mode is the default; switching themes disposes the stage/skin, rebuilds from the new `UiTheme`,
+  re-applies tree expansion/selection and preserves the edited `EditorModel`; theme switching is
+  deferred while a model generation is running so its live log is not lost.
+- **AI Model Creator window (`ModelCreatorPanel`):** prompt TextArea with custom placeholder,
+  optional name/model fields (blank model = OpenCode's configured default), AAA refine checkbox,
+  Generate + Cancel buttons, animated loader + phase label + progress bar + elapsed/token/cost
+  card, running pill, colour-coded auto-scrolling live log (streaming AI text deltas/replacements,
+  thinking, tool calls, step tokens/cost, retry/error, heartbeat wait ticks, phase,
+  quality/save/export/insert milestones), model library, quality report and Add Selected to Scene.
+  A viewport `MODEL AI` activity chip and the status bar mirror phase/elapsed progress while
+  generating; completion/failure shows toasts and console milestones.
 - **Window fitting (`StudioWindow`):** launchers query AWT's usable desktop bounds, reserve 32×72 px
   for window chrome/taskbars, clamp to the screen and centre the window. The console height is
   relative to window height so the UI remains usable on 1600×900, 1366×768 and 1280×720 displays.
@@ -262,7 +313,7 @@ UiIconMasks (32 anti-aliased icons on a 24-grid)      UiRoundedMask (rounded / o
   chevrons, palette typing/Enter, chips/Apply, theme switching, console input, playback, AI window
   and shortcuts.
 
-## 13. Key design decisions
+## 14. Key design decisions
 
 | Decision | Rationale |
 |---|---|
@@ -273,3 +324,5 @@ UiIconMasks (32 anti-aliased icons on a 24-grid)      UiRoundedMask (rounded / o
 | H2 embedded DB behind service classes | Local zero-install dev, PostgreSQL-shaped SQL for a future production swap |
 | FBO-based post stack with GL30 detection | Works on GLES2/GL20 fallback and unlocks HDR where available |
 | AI via authenticated local CLI | Reuses the user's OpenCode Go subscription and project permissions without storing secrets |
+| ModelCreator vendored as one `:modelcreator` module; Studio replaces its desktop/render modules | Keeps the recipe→mesh→quality→export pipeline pure Java, avoids a second UI stack and lets generated meshes register directly with the existing PBR renderer |
+| Streaming events decoded line-by-line into `AiStreamEvent` + listener phases | Lets Studio and the CLI show live AI activity/progress for long OpenCode runs without changing the legacy non-streaming API |

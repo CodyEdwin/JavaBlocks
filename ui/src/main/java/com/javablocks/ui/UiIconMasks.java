@@ -23,7 +23,7 @@ public final class UiIconMasks {
         return List.of("cube", "sphere", "folder", "layers", "play", "pause", "stop", "plus", "trash", "save",
                 "undo", "redo", "sparkles", "terminal", "controller", "search", "settings", "eye", "chevronDown",
                 "chevronRight", "close", "check", "warning", "info", "refresh", "scene", "code", "camera", "light", "dot",
-                "sun", "moon");
+                "sun", "moon", "loader");
     }
 
     /** Returns a square alpha mask (0..255, row-major from top-left) for the named icon. */
@@ -304,6 +304,8 @@ public final class UiIconMasks {
             }
             case "moon":
                 return cut(circle(11.6f, 12, 8.6f), circle(16.2f, 8.2f, 7.3f));
+            case "loader":
+                return arc(12, 12, 7.4f, 1.9f, 40f, 312f);
             default:
                 throw new IllegalArgumentException("Unknown icon: " + name);
         }

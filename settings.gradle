@@ -6,6 +6,7 @@ include(
     'plugins',
     'opencode',
     'ui',
+    'modelcreator',
     'marketplace',
     'server',
     'editor',
