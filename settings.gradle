@@ -1,0 +1,17 @@
+rootProject.name = 'javablocks'
+
+include(
+    'core',
+    'assets',
+    'plugins',
+    'opencode',
+    'marketplace',
+    'server',
+    'editor',
+    'client-desktop',
+    'client-android',
+    'client-ios',
+    'client-html',
+    'tools',
+    'benchmarks'
+)

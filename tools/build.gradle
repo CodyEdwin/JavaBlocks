@@ -1,0 +1,22 @@
+apply plugin: 'application'
+
+application {
+    mainClass = 'com.javablocks.tools.JavaBlocksCli'
+    applicationName = 'javablocks'
+}
+
+dependencies {
+    implementation project(':core')
+    implementation project(':assets')
+    implementation project(':plugins')
+    implementation project(':opencode')
+    implementation project(':marketplace')
+    implementation project(':server')
+    implementation project(':editor')
+    implementation project(':client-android')
+    implementation project(':client-ios')
+    implementation project(':client-html')
+
+    testImplementation libs.junit.jupiter
+    testRuntimeOnly libs.junit.launcher
+}

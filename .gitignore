@@ -1,0 +1,14 @@
+.gradle/
+build/
+**/build/
+out/
+*.class
+*.log
+*.h2.db
+*.mv.db
+*.trace.db
+.idea/
+*.iml
+.vscode/
+.DS_Store
+local.properties

@@ -1,0 +1,20 @@
+apply plugin: 'application'
+
+application {
+    mainClass = 'com.javablocks.desktop.JavaBlocksDesktopLauncher'
+    applicationName = 'javablocks-desktop'
+}
+
+dependencies {
+    implementation project(':core')
+    implementation project(':editor')
+    implementation project(':assets')
+    implementation project(':plugins')
+    implementation project(':marketplace')
+    implementation libs.gdx.backend.lwjgl3
+    runtimeOnly "com.badlogicgames.gdx:gdx-platform:${libs.versions.gdx.get()}:natives-desktop"
+    runtimeOnly "com.badlogicgames.gdx:gdx-box2d-platform:${libs.versions.gdx.get()}:natives-desktop"
+
+    testImplementation libs.junit.jupiter
+    testRuntimeOnly libs.junit.launcher
+}

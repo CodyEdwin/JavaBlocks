@@ -1,0 +1,57 @@
+# Limitations and Extension Points
+
+JavaBlocks is a working foundation, not a finished Roblox-scale production platform. The following boundaries are intentional and documented so users can judge fit and extend the code.
+
+## Rendering
+
+- The active renderer is **forward+ single-pass PBR**; deferred rendering, SSAO, SSR, depth of field, motion blur, volumetric fog/froxels, ray tracing and voxel cone GI are represented by configuration/model fields and documented extension points, not active GL passes. The demo enables HDR, PCF directional shadows, bloom, ACES and FXAA.
+- HDR uses an `RGBA16F` framebuffer when a GL30 context is present. Holders of the pure GL20 fallback get RGBA8 (LDR) output. The desktop launcher requests GL 3.3; other platforms depend on their context.
+- Shadow support uses one directional shadow map with 3×3 PCF. Cascaded shadow splits are computed/configurable in `ShadowSettings`, but the GL path does not yet render per-cascade maps.
+- Meshes come from built-in procedural primitives; OBJ import produces mesh data for CPU use but is not yet wired into GPU upload/skeletal skinning. PBR texture maps (albedo/normal/metallic-roughness) are declared in materials but the bundled shader path uses uniform colors + procedural environment lighting.
+- There is no skeletal animation, FBX/GLTF import, terrain GPU LOD, custom material editor or visual shader graph in this build.
+- Rendering tests validate pure logic and shader-source invariants; GL correctness is smoke-tested under Xvfb with Mesa llvmpipe (13 FPS for the demo on the build VM, no GPU).
+
+## Platform clients
+
+- `client-desktop` runs real LWJGL3 applications (Studio + Neon Plaza demo) and is smoke-tested.
+- `client-android`, `client-ios`, `client-html` compile pure-Java platform adapters (touch controls, haptics/Game Center hooks, WebSocket URL derivation, export profiles). They do **not** produce APK/IPA/HTML binaries here: that requires Android SDK/NDK, macOS + RoboVM/Xcode, and the GWT SDK/LibGDX GWT backend, none of which are bundled.
+- `jb export` stages project data + a platform manifest; it does not pretend to build a native package.
+- No AR/VR runtime integration is implemented; input/rendering layers are extensible.
+
+## Networking and multiplayer
+
+- The pure-Java TCP transport is reliable and loopback-tested, not UDP/low-latency or production-scale. There is no NAT traversal, matchmaking service daemon, zone shard orchestration, automatic reconnection, voice transport or real-time collaborative scene editing (CRDT/OT).
+- Anti-cheat is limited to server-authoritative movement checks (speed, input magnitude, delta-time, claimed displacement). It is not a production anti-cheat or moderation pipeline.
+- `GameServer` has no TLS, authentication tokens or rate limiting beyond input queue bounds; do not expose it directly to the internet.
+
+## Gameplay features
+
+- 3D physics supports boxes/spheres, AABB collisions, buoyancy and impulses; no rotational rigid body dynamics, convex hulls, meshes, soft bodies, ragdolls, vehicles or fractures. Use a JBullet integration as an extension.
+- 2D physics uses real Box2D, but the editor does not yet have a Box2D world panel or collider gizmos.
+- Audio logic (mixer, spatial math, adaptive music, voice processing) is fully tested, and a LibGDX audio facade exists; the desktop demo disables audio for headless compatibility. Microphone capture is an interface only.
+- JB Script is a compact interpreter (no closures, classes, dictionaries, modules or debugger breakpoints). Start a fresh `JbScript` per script; step limits prevent infinite loops. GraalVM JS and a visual node-scripting graph are not included.
+- Terrain/erosion/scatter generation is CPU-side; erosion quality is simple particle/thermal relaxation, not a full hydraulic simulation. There is no GPU terrain editor or foliage instancing renderer.
+
+## Editor
+
+- Studio is a functional single-scene editor (tree, inspector fields, console, undo/redo, play/pause/stop, AI window, live 3D preview). It does not yet implement drag-and-drop in the viewport, gizmo handles, multi-selection, a tabbed/dockable multi-viewport layout, timeline/animation editor, terrain sculpt brush, UI canvas designer, asset browser thumbnails, remote inspector or collab cursors.
+- Saving/loading uses explicit paths; there is no native file dialog. Scene-level undo covers edits; terrain brush and multi-user undo are not present.
+- The AI panel is smoke-launched and its client/protocol path is tested; no live model prompt is issued automatically during tests. OpenCode can edit files, but Studio does not auto-reload a saved scene from disk after an AI edit.
+
+## Backend, marketplace and economy
+
+- H2 embedded is used for local/dev; there is no PostgreSQL adapter, cloud deployment, object storage, CDN, payment processor, tax handling, real-money payouts or 2FA/TOTP.
+- JavaBucks is a simulated virtual currency. Signup bonus and 70/30 split are policy constants. There is no fraud detection, image moderation ML, review screenshot upload or distributed lock across multiple API instances.
+- Analytics are aggregate counts and averages from ingested events; no retention cohort engine, crash symbolication or heatmap storage. Moderation is keyword/text + SHA-256 duplicate detection; no ML image/voice classification.
+- The REST server uses plain HTTP on localhost with bearer session tokens and no TLS; use a reverse proxy and stronger secrets for anything public.
+- The "cloud" is local; backup/load-balancing/auto-scaling designs are not implemented.
+
+## AI integration
+
+- AI relies on the locally installed OpenCode CLI and the user's OpenCode login/subscription. JavaBlocks does not bundle OpenCode or model access.
+- Auto-approve permits edits to the working directory. Generated code should be reviewed/tested.
+- Token streaming is delivered as parsed assistant text per response (not token-by-token into the UI); session continuation is supported.
+
+## Testing
+
+- `./gradlew test` covers logic, real TCP loopback, HTTP REST, H2 persistence and CLI flows. Native GL, Android/iOS/GWT builds and external SDK packaging are outside JVM unit tests; GL is covered only by Xvfb smoke runs recorded in `docs/VERIFICATION.md`.

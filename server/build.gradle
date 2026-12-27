@@ -1,0 +1,8 @@
+dependencies {
+    api project(':marketplace')
+    api project(':core')
+    implementation libs.h2
+
+    testImplementation libs.junit.jupiter
+    testRuntimeOnly libs.junit.launcher
+}

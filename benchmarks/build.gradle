@@ -1,0 +1,17 @@
+apply plugin: 'application'
+
+application {
+    mainClass = 'com.javablocks.benchmarks.BenchmarkMain'
+    applicationName = 'javablocks-benchmarks'
+}
+
+dependencies {
+    implementation project(':core')
+    implementation project(':assets')
+    implementation project(':editor')
+    implementation project(':marketplace')
+    implementation libs.h2
+
+    testImplementation libs.junit.jupiter
+    testRuntimeOnly libs.junit.launcher
+}
