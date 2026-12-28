@@ -240,8 +240,8 @@ or font assets.
   1440×801 client area on a 1600×900 display, smaller on 768p/720p laptops) and the console height
   adapts to window height.
 - Headless `EditorModel` is fully tested; the UI library has GL-free model/theme/mask tests and
-  Studio has an end-to-end scripted UI journey (`./gradlew :client-desktop:uiJourney`) covering 132
-  assertions (including a fake streaming AI model generation) and 16 screenshots. See
+  Studio has an end-to-end scripted UI journey (`./gradlew :client-desktop:uiJourney`) covering 135
+  assertions (including viewport mouse-wheel zoom and a fake streaming AI model generation) and 16 screenshots. See
   [docs/UI_GUIDE.md](docs/UI_GUIDE.md).
 
 ### Marketplace, economy, social and backend API

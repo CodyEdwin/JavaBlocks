@@ -150,6 +150,16 @@ public final class StudioUiJourney extends StudioApplication {
                     check(statusBar != null, "status bar exists");
                     check(!nodeSection.isExpanded() && transformSection.isExpanded() && appearanceSection.isExpanded(),
                             "inspector cards use the compact default expansion");
+                    float zoomBefore = orbitDistance;
+                    scrollOverViewport(1f);
+                    check(orbitDistance > zoomBefore, "mouse wheel scroll zooms the viewport camera out (" + zoomBefore + " -> " + orbitDistance + ")");
+                    scrollOverViewport(-1f);
+                    check(Math.abs(orbitDistance - zoomBefore) < 0.01f, "mouse wheel scroll back zooms the viewport camera in (" + orbitDistance + ")");
+                    float zoomBeforeInspector = orbitDistance;
+                    stage.mouseMoved(Gdx.graphics.getWidth() - 60, 320);
+                    stage.scrolled(0f, -1f);
+                    check(Math.abs(orbitDistance - zoomBeforeInspector) < 0.001f,
+                            "scrolling over the inspector does not zoom the viewport camera");
                     clickTreeRow(model.findNodeByName("GoldOrb"), 120f);
                     wait(2);
                 }
@@ -472,6 +482,13 @@ public final class StudioUiJourney extends StudioApplication {
     private String selectedName() {
         Node selected = model.getSelectedNode();
         return selected == null ? null : selected.getName();
+    }
+
+    private void scrollOverViewport(float amountY) {
+        com.badlogic.gdx.math.Vector2 point = viewportHole.localToStageCoordinates(
+                new com.badlogic.gdx.math.Vector2(viewportHole.getWidth() * 0.5f, viewportHole.getHeight() * 0.5f));
+        stage.mouseMoved(Math.round(point.x), Math.round(Gdx.graphics.getHeight() - point.y));
+        stage.scrolled(0f, amountY);
     }
 
     private void click(int x, int y) {

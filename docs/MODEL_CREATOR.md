@@ -381,7 +381,8 @@ inside a scaffolded workspace.
 - `:tools:test` — `ModelCliTest` (1 test: `jb model` help/schema/generate/list/build/export and
   unknown-command handling); existing `CliProcessorTest` (5 tests) still passes.
 - `:ui:test` — `UiIconMasks` now has 33 icons (added `loader`); tests iterate all registered icons.
-- `:client-desktop:uiJourney` — 132 assertions / 16 screenshots including a fake streaming
+- `:client-desktop:uiJourney` — 135 assertions / 16 screenshots including viewport mouse-wheel
+  zoom (and confirming scrolling over the inspector does not zoom the camera) plus a fake streaming
   OpenCode client that produces wait heartbeats, incremental text deltas, tool calls and token/cost
   metadata over several seconds: live log deltas, updating heartbeat row, RUNNING pill, spinner,
   progress, viewport chip, status bar, Generate/Cancel button states, quality report, auto-export

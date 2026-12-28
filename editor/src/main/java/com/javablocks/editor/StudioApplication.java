@@ -457,6 +457,10 @@ public class StudioApplication extends ApplicationAdapter {
         // Listen on the stage root so shortcuts work both when nothing is focused (Stage sends
         // keys to the root group) and when a descendant such as the tree or a field is focused.
         stage.getRoot().addListener(createShortcutListener());
+        // LibGDX 1.13 Stage.scrolled dispatches to scrollFocus (hovered ScrollPane) or the root,
+        // never hit-testing children, so the viewport zoom is handled at the root and gated by
+        // a hit test against the viewport bounds.
+        stage.getRoot().addListener(createViewportScrollListener());
         helpDialog = null;
 
         buildAiWindow();
@@ -540,6 +544,35 @@ public class StudioApplication extends ApplicationAdapter {
         return bar;
     }
 
+    /**
+     * Mouse-wheel camera zoom for the 3D viewport. Stage.scrolled targets the hovered ScrollPane
+     * (scrollFocus) or the stage root, so a listener on the viewport widget itself never fires;
+     * here we hit-test the pointer against the viewport (and its overlay) so scrolling over the
+     * inspector, console, floating windows or Model AI panel still scrolls those widgets.
+     */
+    protected InputListener createViewportScrollListener() {
+        return new InputListener() {
+            @Override
+            public boolean scrolled(InputEvent event, float x, float y, float amountX, float amountY) {
+                if (stage == null || viewportHole == null) return false;
+                float amount = Math.abs(amountY) >= Math.abs(amountX) ? amountY : amountX;
+                if (Math.abs(amount) < 0.001f) return false;
+                Actor hit = stage.hit(event.getStageX(), event.getStageY(), true);
+                boolean overViewport = false;
+                while (hit != null) {
+                    if (hit == viewportHole) {
+                        overViewport = true;
+                        break;
+                    }
+                    hit = hit.getParent();
+                }
+                if (!overViewport) return false;
+                orbitDistance = MathUtils.clamp(orbitDistance + amount * 1.1f, 4f, 36f);
+                return true;
+            }
+        };
+    }
+
     protected Table buildViewport() {
         viewportHole = new Table();
         viewportHole.setTouchable(Touchable.enabled);
@@ -565,12 +598,6 @@ public class StudioApplication extends ApplicationAdapter {
                     orbitYaw -= Gdx.input.getDeltaX() * 0.35f;
                     orbitElevation = MathUtils.clamp(orbitElevation + Gdx.input.getDeltaY() * 0.35f, -8f, 82f);
                 }
-            }
-
-            @Override
-            public boolean scrolled(InputEvent event, float x, float y, float amountX, float amountY) {
-                orbitDistance = MathUtils.clamp(orbitDistance + amountY * 1.1f, 4f, 36f);
-                return true;
             }
         });
 

@@ -453,7 +453,7 @@ input layer and `LibGdxSceneRenderer` behaviour intact.
 |---|---|
 | Toolbar | Brand mark (`brand-logo` + cube icon), scene chip, grouped `New`/`Save`, undo/redo icon buttons, `AI Help`, `Model AI`, playback group (`Play` primary, `Pause`, `Stop`), palette/theme/help icon buttons with tooltips |
 | Scene panel | `UiTreeView` with live search, node-type icons (scene/folder/cube/sphere/layers/light/code/dot/model) and count badges; `Cube`, `Sphere` and delete buttons below |
-| Viewport | Live PBR preview with translucent overlay: `EDIT MODE`/`PLAYING`/`PAUSED` pill, camera hint chip, `Reset View`, `Ctrl+K`/`F1` hint chip, and a `MODEL AI` running chip (spinner + phase + elapsed) while a model generation is in flight |
+| Viewport | Live PBR preview with translucent overlay: `EDIT MODE`/`PLAYING`/`PAUSED` pill, camera hint chip, `Reset View`, `Ctrl+K`/`F1` hint chip, and a `MODEL AI` running chip (spinner + phase + elapsed) while a model generation is in flight. Mouse-wheel zoom is handled by a root-level `Stage` scroll listener gated by a hit test against the viewport (LibGDX 1.13 `Stage.scrolled` targets the hovered `ScrollPane` or stage root rather than hit-testing children), so the wheel zooms the camera when over the viewport and scrolls panels/windows when over them. |
 | Inspector | Selection card + `UiCollapsibleSection` cards: `Node` (collapsed by default: name, visible), `Transform` (expanded: horizontal Position/Rotation/Scale rows), `Appearance` (expanded: 8 material chips, material name field), `Details` (collapsed: scene/render stats); sticky `Apply Changes` + revert buttons |
 | Console | Coloured per-level lines, output filter field, `Clear`, command input with history (`Up`/`Down`) and Enter submit |
 | Status bar | `UiStatusBar` with tone-coloured status message (including `Model AI: <phase> (<elapsed>s)` while generating), scene stats, FPS pill, controller pill and mode pill |
@@ -533,6 +533,8 @@ xvfb-run -a -s "-screen 0 1440x900x24" env LIBGL_ALWAYS_SOFTWARE=1 ./gradlew :cl
 ```
 
 `StudioUiJourney` (client-desktop test source) drives the real app through: initial state,
+viewport mouse-wheel zoom in/out (plus a check that wheel scrolling over the inspector does not
+move the camera),
 tree row click, keyboard navigation, chevron collapse/expand, command palette typing + Enter,
 toolbar undo, material chip + Apply, inspector section collapse/expand, runtime light/dark switch,
 console input, Play/Pause/Stop, AI window open/type/Escape, F1 help dialog + Escape,
@@ -542,7 +544,7 @@ with incremental text deltas/tool/step events, RUNNING pill/spinner/progress/sta
 chip assertions mid-run, completion with quality report, auto-exported files, inserted + selected
 node tree and registered meshes, and the rendered model after closing the panel); it writes
 `journey-report.txt` and 16 screenshots to `client-desktop/build/ui-journey/`. Latest recorded run:
-**132/132 assertions passed**. See [MODEL_CREATOR.md](MODEL_CREATOR.md) for the ModelCreator
+**135/135 assertions passed**. See [MODEL_CREATOR.md](MODEL_CREATOR.md) for the ModelCreator
 architecture, streaming events and CLI/MCP.
 
 ---
